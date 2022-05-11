@@ -5,7 +5,8 @@ We implemented 3 simple well-known mobility models for the UE
 3. Random Waypoint Model: randomly selects a new target position every time the previous target position has been reached.
 
 The three mobility models outputs from the emulator's implementation:
-![MobilityModels.png](https://github.com/nokia/5g-network-emulator/docs/figures/MobilityModels.png)
+
+![MobilityModels.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/MobilityModels.png)
 
 The Mobility Models are organized identically to the Traffic Generators models: we created a base class that the custom implemented Mobility Model classes override. Every time update_pos() method from the base or inheriting classes is called, a new position for the UE is estimated. There is one instance for each UE, and each UE can be assigned with a different Mobility Model. The base class simply does not update the position: is a static user model. The initial position can be randomized or manually selected by the user using the configuration file.
 
