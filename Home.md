@@ -25,4 +25,4 @@ Furthermore, as the goal is to test actual applications on different possible sc
 
 Main sections: 
 * [Architecture and Implementation Details](Architecture-and-Implementation)
-* [Compilation and Usage](Compilation-Usage)
+* [Compilation and Usage](Compilation-and-Usage)
