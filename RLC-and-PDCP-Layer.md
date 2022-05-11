@@ -1,6 +1,6 @@
 The PDCP/RLC layer represents a very simple abstraction of all the high layer levels within the full stack of 5G networks and beyond. It is in charge of queuing all the IP packets (real and simulated) from all the UEs. One queue is created for each UE. The PDCP/RLC layer communicates the MAC layer, in a Scheduling Request (SR), how many bits are ready for transmission for each UE.  When ever a slot is allocated to an UE by the MAC layer, the IP packets of such UE are split into smaller blocks (if necessary) and moved to the MAC layer queues.  We added the RLC packet re-ordering and re-transmission capabilities. The simplified flow follows:
 
-![PDCPRLC.svg](https://github.com/nokia/5g-network-emulator/docs/figures/PDCPRLC.svg)
+![PDCPRLC.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/PDCPRLC.svg)
 
 RLC Packet Ordering Capabilities: IP packets are generally larger than the Transport Block Size (TBS) or packet size used for transmission. As the transmitted packets can be retrnasmitted in an HARQ process, they might arrived unordered. The RLC is in charge of reordering and reconstructing the received packets into their corresponding IP packets. If one packet from the IP packet is lost, the entire IP packet is dropped. We emulate this behaviour by checking the correct integrity of the IP packet. The IP packet is not released until all the packets have been received. Besides, RLC also tries to ensure IP packet order (up to an arbitrary timeout). We achieve this attending to the current packet ID and the previous packet ID which is also stored in its header.
 
@@ -8,11 +8,11 @@ Note: No specific 3GPP models/implementations were followed: this module just re
 
 This module is a complex, built using multiple pieces or classes. We built the following block diagram to give a high level overview of the PDCP/RLC layer:
 
-![PDCPRLCImplementation.svg](https://github.com/nokia/5g-network-emulator/docs/figures/PDCPRLCImplementation.svg)
+![PDCPRLCImplementation.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/PDCPRLCImplementation.svg)
 
 We can observe how the high level PDCPHandler() class is the one interfacing the different PDCP/RLC processes with other emulator's modules. Within this class there are two instances of the PDCPLayer() class, one for each TX direction. This last class is the one orchestrating the pkt flow between the different queues, according to the instructions coming from other modules. While most of the implemented methods are just interfaces between other modules and the main methods from the different buffers, there is key method which is actually handling the flow between the IP, Release and HARQ buffers. This method, called handle_pkt(), takes the size to be transmitted in bits, along with some arbitrary Channel State Indicators. The logic can be depicted as:
 
-![HandlePkts.svg](https://github.com/nokia/5g-network-emulator/docs/figures/HandlePkts.svg)
+![HandlePkts.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/HandlePkts.svg)
 
 The pdcp_layer() class handles 3 main buffers:
 
