@@ -58,7 +58,7 @@ The selected modulation determines how many bits can be sent in each PRB/RBG for
 
 Once the assignation is done, a Transport Block Size (in bits) is obtained for each assigned pair of UE-PRB/RBG, which is the length of the block that has tobe provided by the RLC/PDCP layer. The TBS for each PRB/RBG is estimated according to 3GPP 38.306-v16.6.0, section 4.1.2 equation with the following shape (parameters explained in the mentioned specifications): 
 
-![Bitrate.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/Bitrate.png)
+![Bitrate.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/Bitrate.PNG)
 
 Finally, the implemented MAC layer considers both FDD and TDD full-duplex communication.
 
