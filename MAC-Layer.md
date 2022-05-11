@@ -15,11 +15,11 @@ The resource allocation grid is divided in:
     - **Subframe**: next level of granularity. Duration of 1 ms​
     - **Slot**: it contains the OFDM symbols.​ The time length of the slot depends on the​ numerology​. The number of OFDM symbols is 6-7 in LTE and 12-14 in NR/5G​
 
-![Numerology.png](https://github.com/nokia/5g-network-emulator/docs/figures/Numerology.png)
+![Numerology.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/Numerology.png)
 
 The result is a time-frequency resource grid with small units which are arbitrarily assigned to different UE by the scheduler.  These small time-frequency units are the Resource Elements (REs) symbols. ​The Resource Elements (REs) are organized in Pysical Resource Blocks (PRBs) of 14 symbols in the time domain and 12 subcarriers in the frequency domain. The PRBs can by grouped in Resource Block Groups (RBGs) according to the resource allocation configuration (0, 1 or 2).  
 
-![Grid.png](https://github.com/nokia/5g-network-emulator/docs/figures/Grid.png)
+![Grid.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/Grid.png)
 
 The PRBs/RBGs are assigned to the most optimal UEs according to a selected metric. In each time step, a metric value is calculated for each UE and each PRB/RBG. Such metric type is arbitrarily selected by the emulator user and can be easily custom-implemented. We have only included publicly available metrics in the current version of the simulator, such as: 
 
@@ -34,15 +34,15 @@ We have implemented the resource allocation model in a very modular manner so th
 
 Along the frequency axis, it can be organized in RBGs of size: 
 
-![TypeAllocation.png](https://github.com/nokia/5g-network-emulator/docs/figures/TypeAllocation.png)
+![TypeAllocation.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/TypeAllocation.png)
 
 Once the Resource Allocation Grid is built for each transmission direction, it presents the following distribution: 
 
-![MACSimplified.svg](https://github.com/nokia/5g-network-emulator/docs/figures/MACSimplified.svg)
+![MACSimplified.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/MACSimplified.svg)
 
 The MAC layer module is also in charge of determining which modulation to be used for each UE and PRB/RBG according to the simulated Channel Quality Measurements in the PHY Layer. Adaptive Modulation and Coding (AMC) technology dynamically adjusts the OFDM modulation order, coding method and coding rate of symbols to maximize throughput of the entire link transmission system.​ In order to conduct AMC operation, Channel Quality Indicators (CQIs) need to be fed back by User Equipments (UEs) or eNB/gNB:
 
-![AMC.svg](https://github.com/nokia/5g-network-emulator/docs/figures/AMC.svg)
+![AMC.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/AMC.svg)
 
 ​This SNR-CQI calculation can be done in two different modes, selected by the emulator's user using the config file: ​
 
@@ -58,7 +58,7 @@ The selected modulation determines how many bits can be sent in each PRB/RBG for
 
 Once the assignation is done, a Transport Block Size (in bits) is obtained for each assigned pair of UE-PRB/RBG, which is the length of the block that has tobe provided by the RLC/PDCP layer. The TBS for each PRB/RBG is estimated according to 3GPP 38.306-v16.6.0, section 4.1.2 equation with the following shape (parameters explained in the mentioned specifications): 
 
-![Bitrate.png](https://github.com/nokia/5g-network-emulator/docs/figures/Bitrate.png)
+![Bitrate.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/Bitrate.png)
 
 Finally, the implemented MAC layer considers both FDD and TDD full-duplex communication.
 
@@ -103,13 +103,13 @@ The grid() class is in charge of building the Resource Allocation grid for the a
 In each of the UL and DL grids, the main operations happen in the step() method in which the UEs are allocated to different RGB according to their estimated CSIs and the selected scheduling algorithm, summarized as: 
 
 
-![GridStep.svg](https://github.com/nokia/5g-network-emulator/docs/figures/GridStep.svg)
+![GridStep.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/GridStep.svg)
 
 In every allocation step, each RBG evaluates each UE which has estimated the metric according to its measured CSIs. Once an individual RGB has finished iterating over the UEs, it gets the UE with highest metric. The number of bits that can be allocated to that UE is also estimated using the CSIs. The last step is then to notify the UE that the rbg with indexes i,j has been assigned to it, with the estimated number of bits granted. This process is repeated for both the UL and DL transmission directions.
 
 The number of bits than are assigned depend onthe estimated CSI. If TDD duplexing is used, the bits that the assigned UE can transmit for DL/UL depends on the available DL/UL time slots for the current subframe (1ms). This number of available UL/DL time slots is determined by the class tdd_handler(). There is an instance of this class for each transmission direction grid. The tdd_handler simply returns the total number of Resource Elements granted for UL/DL transmission for the current subframe given the current timestamp. The TDD pattern is given as a number of consecutive DL slots, a transition slot and a number of consecutive UL slots. This pattern is continuosly repeated: 
 
-![TDDPattern.png](https://github.com/nokia/5g-network-emulator/docs/figures/TDDPattern.png)
+![TDDPattern.png](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/TDDPattern.png)
 
 The configuration parameters used by the MAC layer are:
 ```
