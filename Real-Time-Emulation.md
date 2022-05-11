@@ -2,7 +2,7 @@ The current simulator has been designed to run in emulation mode principally. Th
 
 As the emulator is designed to handle real traffic, the emulator should be able to precisely run a timestep every millisecond to ensure consistency between the IP packets and emulator's timing. We implemented a simple ticker module in charge of syncrhonizing the emulator, triggering a signal every millisecond. The process is running in a separate thread: 
 
-![Ticker.svg](https://github.com/nokia/5g-network-emulator/docs/figures/Ticker.svg)
+![Ticker.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/Ticker.svg)
 
 Two configuration parameters can be defined by the user:
 ```
