@@ -2,7 +2,7 @@ Our goal was to develop and emulator which fully follows the 3GPP specifications
 
 The general architecture is designed as follows:  
 
-![](https://github.com/nokia/5g-network-emulator/docs/figures/SimArchitecture.svg)
+![SimArchitecture.svg](https://github.com/nokia/5g-network-emulator/docs/figures/SimArchitecture.svg)
 
 While the specifics and details of each  implemented module and functionality is described later, we give a brief overview of the overall data flow and logic. The time granularity of the emulator is the duration of a subframe (1 ms). In each time step (1 ms) the next overall flow is followed:  
 
@@ -43,10 +43,10 @@ Note: The steps described below are followed concurrently for both Uplink and Do
 
 The implemented organization overview is reflected in the following figure, and depicted modules will be thoroughly described in the next sections: 
 
-![EmuImplementation.drawio.svg](uploads/931f181fe870c3f8e2b85b1fe088d032/EmuImplementation.drawio.svg)
+![EmuImplementation.svg](https://github.com/nokia/5g-network-emulator/docs/figures/EmuImplementation.svg)
 
 * [Configuration File](Configuration-File)
-* [Real-Time Emulation](Real-Time Emulation)
+* [Real-Time Emulation](Real-Time-Emulation)
 * [MAC Layer](MAC-Layer)
 * [User Equipment (UE)](User-Equipment)
 * [Data Logging](Data-Logging)
