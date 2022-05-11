@@ -7,11 +7,11 @@ The User Equipment (UE) module models the individual UEs connected to emulated g
 
 The simplified UE structure is the following: 
 
-![UEOverall.svg](https://github.com/nokia/5g-network-emulator/docs/figures/UEOverall.svg)
+![UEOverall.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/UEOverall.svg)
 
 The UE module is implemented in the ue() class, which is in charge of modeling and updating the simulated UE's position, generating/handling packets, estimating the Channel State Indicator and Releasing or Dropping the already processed packets. The method step() is in charge of performing these steps: 
 
-![UEDataflow.svg](https://github.com/nokia/5g-network-emulator/docs/figures/UEDataflow.svg)
+![UEDataflow.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/UEDataflow.svg)
 
 We can observe that the emulator's instances of mobility_model(), traffic_model(), netfilter_queues()/pkt_capture(), phy_handler() and pdcp_handler() are all part of the UE module. We have created a helper class, ue_handler, which gets the UE-related configuration parameters and create all the emulated UEs. 
 
