@@ -12,7 +12,7 @@ sudo apt update
 sudo apt update
 sudo apt install libmnl-dev
 ```
-2. Download/Clone the source code from this repository [ADD LINK]
+2. Download/Clone the source code from this repository.
 3. Open a terminal and navigate to the folder to which the source code was cloned. Make sure make is insntalled. Otherwise install it (sudo apt install make) as explained here. In the main folder, where the MakeFile is, run:
 ```
 make
