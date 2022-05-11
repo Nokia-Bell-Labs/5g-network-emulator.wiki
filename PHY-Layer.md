@@ -19,7 +19,7 @@ The SINR is used to estimate the optimal MCS index for each UE and PRB/RBG. To g
 
 The HARQ model determines whether a packet has to be re-transmitted or not following a simple stochastic approach:
 
-![HARQ.svg](https://github.com/nokia/5g-network-emulator/docs/figures/HARQ.svg)
+![HARQ.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/HARQ.svg)
 
 Where n is the current number of retrnasmissions for the evaluated packet and R is the HARQ reduction parameter given as a configuration parameters. From the specifications we assumed:
 
@@ -32,10 +32,10 @@ Finally, we have the Rank Indicator Model which determines if the signals receiv
 
 All the channel quality estimations are done depending on the correlation time (estimated from the doppler effect from the frequency band and the UE's velocity). Besides, the shadowing estimation and pathloss also depends on the correlation distance (traveled by the UE), parameter given by the 6 models described in the specifications. We have then the following simple chart flow:
 
-![PHYFlow.svg](https://github.com/nokia/5g-network-emulator/docs/figures/PHYFlow.svg)
+![PHYFlow.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/PHYFlow.svg)
 
 The steps shown in the figure implement the models described in 3GPP 38.901 specifications. Some details:
 
-![ModelsPHY.svg](https://github.com/nokia/5g-network-emulator/docs/figures/ModelsPHY.svg)
+![ModelsPHY.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/ModelsPHY.svg)
 
 All the functionality is implemented within the phy_layer() class. This class is instanced once for each transmission direction (DL/UL). We implemented a helper class, phy_handler, which includes these instances and interfaces them with other modules of the emulator.
