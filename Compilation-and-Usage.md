@@ -46,11 +46,15 @@ With %destination_port% and %incoming_port% being substituted by the user-select
 2. Prepare a single UE which will process this actual IP traffic by preparing the configuration file as:
 ```
 [UE]
-ue_id: idReal
+ue_id: idReal # Arbitrarily chosen by the user
 ue_type: 0
 ul_queue_n: 0 # as determined in the --queue-num parameters
 dl_queue_n: 1 # as determined in the --queue-num parameters
 ```
+Example setup for an XR offloading scenario testing using the emulator: 
+
+* [XR Offloading Testing: Example Setup](XR-Offloading-Testing:Example-Setup)
+
 ## Tests
 
 While this section doesn't describe proper testing, as they were not developed (at least yet), it provides some hints of the expected behaviour. If the MakeFile was not changed, the -O3 optimization flag was used and the following parameters were set:
