@@ -10,7 +10,7 @@ Simple traffic generator model in which the only parameters to be determined are
 
 With this information, the traffic generator creates, in each time step, as many packets (each of the specified size) as necessary according to the selected target throughput. We included random variability around the target throughput following a normal distribution. In each time step of 1 ms, we add this variability around the necessary bits that must be generated to achieve that target throughput. In every time step, we generate as many UL or DL bits as required to fulfill the target data rate configured by the user. We add some white noise around the target throughput in each time step.
 
-## Traffic Generator from File
+## Traffic Generation from File
 
 In this implementation, the generator reads the packets to be generated from a simple .txt file. Each line in the file contains a timestamp and the payload size. The lines are ordered according to the timestamps. The emulator reads line by line in accurate synchronization with the internal clock and according to the timestamps. Once a line is read (in sync with the timestamps) the corresponding payload is added to the IP buffers. A file is necessary for each transmission direction. 
 
