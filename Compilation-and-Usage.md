@@ -53,7 +53,7 @@ dl_queue_n: 1 # as determined in the --queue-num parameters
 ```
 Example setup for an XR offloading scenario testing using the emulator: 
 
-* [XR Offloading Testing: Example Setup](XR-Offloading-Testing:Example-Setup)
+* [XR Offloading Testing: Example Setup](XR-Offloading-Testing)
 
 ## Tests
 
