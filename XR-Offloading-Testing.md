@@ -1,1 +1,4 @@
-# XR Offloading Testing: Example Setup
+The goal of this page is to describe an example setup of a real application transmitting the data over FikoRE, mimicking a realistic scenario in which the application is connected to an actual 5G setup. 
+
+In this case, we have decided to use an eXtended Reality (XR) offloading implementation as the reference application. In this setup we have we have an XR 
+Head Mounted Display (HMD) which is offloading a particular task to an edge server placed nearby to a 5G gNB to which the HMD is connected. The offloaded task is a latency-critical one, such as split rendering, with high-throughput requirements above 40 Mbps in both uplink and downlink directions. This scenario demands a strong network, in many cases not accessible to application developers. FikoRE can fulfill this gap allowing XR application developers to rapidly test their solutions on realistic 5G setups. 
