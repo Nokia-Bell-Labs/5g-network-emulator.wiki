@@ -5,4 +5,8 @@ Head Mounted Display (HMD) which is offloading a particular task to an edge serv
 
 ## XR Offloading Scenario: Real-time Egocentric Human Segmentation
 
-The scenario we are using as an example is the one described in [this paper](https://arxiv.org/abs/2208.12639). In this scenario, the XR HMD is transmitting a video feed from its frontal stereo camera to the edge running the segmentation algorithm. The segmentation algorithm determines which of the pixels corresponds to the XR user's body, creating a segmentation mask which is transmitted back to the device. This mask is used, along with the captured video feed, to render the user's body inside the VR scene. This offloading solution allows the users to see themselves, in real-time, inside the VR scene. 
+The scenario we are using as an example is the one described in [this paper](https://arxiv.org/abs/2208.12639). In this scenario, the XR HMD is transmitting a video feed from its frontal stereo camera to the edge running the segmentation algorithm. The segmentation algorithm determines which of the pixels corresponds to the XR user's body, creating a segmentation mask which is transmitted back to the device. This mask is used, along with the captured video feed, to render the user's body inside the VR scene. This offloading solution allows the users to see themselves, in real-time, inside the VR scene. The schematic representation of the proposed scenario is the following: 
+
+PICTURE OF OFFLOADING SETUP
+
+In the real scenario, the XR HMD is connected to a 5G network in charge of transmitting the high throughput and low latency XR traffic. To mimic the scenario, the 5G link between the HMD and the edge server is replaced by FikoRE. 
