@@ -17,10 +17,21 @@ For simplification, we focus on the ii) option, the preferred one when the serve
 
 In this scenario, and according to the IPs and ports shown in the figure above, we need to configure two different Netfilter queues (uplink and downlink), as described in [](): 
 
-"""
+```
 # [UL] RGB Frames
 sudo iptables -I INPUT -p udp --dport %ul_port% -j NFQUEUE --queue-num 0
 
 # [DL] Segmentation Mask
 sudo iptables -I INPUT -p udp --sport %dl_port% -j NFQUEUE --queue-num 1
-"""
+```
+
+Before running the testing setup, make sure that the virtual UE representing the XR traffic is configured in the config file as: 
+
+```
+[UE]
+ue_id: idReal # Arbitrarily chosen by the user
+ue_type: 0
+ul_queue_n: 0 # as determined in the --queue-num parameters
+dl_queue_n: 1 # as determined in the --queue-num parameters
+```
+
