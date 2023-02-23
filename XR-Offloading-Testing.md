@@ -17,4 +17,10 @@ For simplification, we focus on the ii) option, the preferred one when the serve
 
 In this scenario, and according to the IPs and ports shown in the figure above, we need to configure two different Netfilter queues (uplink and downlink), as described in [](): 
 
- The device running FikoRE is also connected to the server running the segmentation algorithm via an ethernet cable. 
+"""
+# [UL] RGB Frames
+sudo iptables -I INPUT -p udp --dport %ul_port% -j NFQUEUE --queue-num 0
+
+# [DL] Segmentation Mask
+sudo iptables -I INPUT -p udp --sport %dl_port% -j NFQUEUE --queue-num 1
+"""
