@@ -1,53 +1,56 @@
-Our goal was to develop and emulator which fully follows the 3GPP specifications and models for both the Physical and MAC layer simulations, allowing the possible users to add their own algorithms, models or modifications. We haven’t added any proprietary algorithms or models, our contribution is a tool which is easy to use and modify, and gathers the main models and procedures described on 3GPP specifications.  
+Our goal was to develop an emulator which follows the 3GPP specifications and models for both the Physical and MAC layer simulations, allowing the possible users to add their own algorithms, models or modifications. We haven’t added any proprietary algorithms or models, our contribution is a tool which is easy to use and modify, and gathers the main models and procedures described on 3GPP specifications.
 
-The general architecture is designed as follows:  
+The general architecture is designed as follows:
 
 ![SimArchitecture.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/SimArchitecture.svg)
 
-While the specifics and details of each  implemented module and functionality is described later, we give a brief overview of the overall data flow and logic. The time granularity of the emulator is the duration of a subframe (1 ms). In each time step (1 ms) the next overall flow is followed:  
+While the specifics and details of each implemented module and functionality is described later, we give a brief overview of the overall data flow and logic. The time granularity of the emulator is the duration of a subframe (1 ms) in real-time mode. In offline mode, the same logical step is executed as fast as possible. In each time step the next overall flow is followed:
 
-1. A.For simulated traffic: 
+1. A. For simulated traffic:
 
-    - Simulated IP packets are generated in each timestep according to a user-selected traffic generation model. Potential users can add their own traffic models in a simple manner. 
+    - Simulated IP packets are generated in each timestep according to a user-selected traffic generation model. Potential users can add their own traffic models in a simple manner.
 
-1. B.For real IP Traffic:
+1. B. For real IP traffic:
 
-    - Real IP Packets coming into a specific port are filtered and queued using Netfilter. Netfilter is a Linux firewall  which provides an API to access and determine the future of the queued packets. This API, written in C allows to filter the packets coming in/out a selected port. In each timestep, the queued packets information (ID and size) are sent to the PDCP/RLC layer which queues simulated IP packets with the same size and ID as the queued ones.  
+    - Real IP packets are queued using Netfilter Queues. FikoRE captures packet metadata such as ID, size and ECN state. Virtual packets with the same metadata are inserted into the common PDCP/RLC flow. Once the emulator has modeled the radio behavior, the original packet is accepted, CE-marked or dropped using the NFQUEUE verdict.
 
 2. The IP packets are queued in the PDCP/RLC Layer.
-3. The PDCP/RLC layer indicates the MAC layer how many bits are waiting to be sent for each connected User Equipent (UE). 
-4. The MAC layer uses this information and the channel quality metrics measured by the physical layer to perform the resource allocation step.
-5. The MAC layer indicates the PDCP/RLC layer how many bits are allocated for each UE.  
-6. The PDCP/RLC layer segments the IP packets into smaller blocks as determined by the MAC Layer.  
-7. The allocated blocks are moved to the PHY Layer.  
-8. The PHY Layer emulates what happens to each packet in terms of:  
+3. Optional L4S/DualQ queueing is applied if enabled for the UE.
+4. The PDCP/RLC layer indicates the MAC layer how many bits are waiting to be sent for each connected User Equipment (UE).
+5. The MAC layer uses this information and the channel quality metrics measured by the physical layer to perform the resource allocation step.
+6. The MAC layer indicates the PDCP/RLC layer how many bits are allocated for each UE.
+7. The PDCP/RLC layer segments the IP packets into smaller blocks as determined by the MAC Layer.
+8. The allocated blocks are evaluated by the HARQ model.
+9. According to the emulated latencies and HARQ retransmissions for each packet, the packet:
 
-    - Latency 
-    - HARQ Retransmissions 
+    - If it has to be retransmitted, it is sent back to the HARQ buffer and will not be sent until the configured retransmission delay has passed.
+    - If it has been retransmitted more times than the configured maximum, the packet is dropped. If the packet is an actual IP packet, it is dropped through Netfilter Queues after the assigned latency. If it is simulated, the drop is recorded in the statistics.
+    - If it has been successfully transmitted and it is a real IP packet, it is released by Netfilter Queues after the specified latency. If it is a simulated packet, the final result is recorded and the packet is removed from memory.
 
-9. According to the emulated latencies and HARQ retransmissions for each packet, the packet:  
+10. Logging and monitoring modules are used to record relevant data such as:
 
-    - If it has to be retransmitted it is sent back to the PDCP/RLC queues to be sent again. A simulated HARQ latency is added to the packet and will not be sent until such latency has passed.  
-    - If it has been retransmitted more times than the 3GPP specified maximum, the message is discarded. If the message is an actual IP packet, it is discarded by Netfilter after the assigned latency. If it is emulated it is just erased. In both cases, logging data is captured.  
-    - If the packet has been successfully transmitted and it’s a real IP packet, it is released by Netfilter for transmission after the specified latency. If it is a simulated packet, it is also erased, and the correspondent data is logged. 
-    - If a packet has to be retransmitted, is sent back to the PDCP queues to be sent again. If not, is sent to be released. If the number of retransmissions for the specific packets is greater than the maximum, is discarded.  
+    - Throughput.
+    - Latencies.
+    - Channel Quality Metrics: SINR, RSRP, MCS index, modulation, etc.
+    - Error rate.
+    - Resource allocation metrics.
+    - Queue state and L4S/DualQ metrics.
+    - Emulator runtime metrics.
 
-10. A logging module is used to log al the relevant data such as:  
-    - Throughput 
-    - Latencies 
-    - Channel Quality Metrics: SINR, RSRP, MCS index, modulation, etc. 
-    - Error rate 
-    - Resource allocation metrics. 
+Note: The steps described above are followed for both Uplink and Downlink and for each simulated or emulated UE.
 
-Note: The steps described below are followed concurrently for both Uplink and Downlink and for each simulated or emulated UE.
-
-The implemented organization overview is reflected in the following figure, and depicted modules will be thoroughly described in the next sections: 
+The implemented organization overview is reflected in the following figure, and depicted modules are described in the following sections:
 
 ![EmuImplementation.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/EmuImplementation.svg)
 
 * [Configuration File](Configuration-File)
+* [Run Scripts and NFQUEUE Lab](Run-Scripts-and-NFQUEUE-Lab)
 * [Real-Time Emulation](Real-Time-Emulation)
 * [MAC Layer](MAC-Layer)
+* [PHY Layer](PHY-Layer)
+* [RLC and PDCP Layer](RLC-and-PDCP-Layer)
 * [User Equipment (UE)](User-Equipment)
+* [L4S and DualQ](L4S-and-DualQ)
+* [Monitoring and Dashboard](Monitoring-and-Dashboard)
 * [Data Logging](Data-Logging)
 * [Overall Flow](Overall-Flow)

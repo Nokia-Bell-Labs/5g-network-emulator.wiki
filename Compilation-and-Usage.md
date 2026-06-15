@@ -1,81 +1,119 @@
-The emulator has been designed to be easily compiled and used. We have created a simple Makefile to simplify the compilation process. The code has been developed in C++11 and prepared to be compiled using g++. We also ensured that the dependencies list is short. The emulators has been designed to work only with Ubuntu. It could be compiled for Windows if NO ACTUAL IP TRAFFIC is USED. As it is not our goal, we let potential users to modify the compilation instructions to achieve their goals (Netfilter MUST be removed from the compilation pipeline). Ubuntu instructions:
+The emulator has been designed to be easily compiled and used. We have created a simple Makefile to simplify the compilation process. The code has been developed in C++11 and prepared to be compiled using `g++`. The emulator is designed to work on Ubuntu/Linux when actual IP traffic is used, because the real-traffic mode depends on Linux namespaces, iptables and Netfilter Queues.
 
-1. Install the dependencies:
+## Dependencies
 
-- Install Netfiler Queues:
+Install the system libraries required by the C++ emulator:
+
 ```
 sudo apt update
-​​​​​​​sudo apt install libnetfilter-queue-dev
+sudo apt install make g++ libnetfilter-queue-dev libmnl-dev
 ```
-- Install Minimalistic Netlink communication library:
+
+Some helper scripts and analyzers use Python. The recommended setup is to create a repository-local virtual environment:
+
 ```
-sudo apt update
-sudo apt install libmnl-dev
+python3 -m venv .venv
+. .venv/bin/activate
+pip install numpy matplotlib
 ```
-2. Download/Clone the source code from this repository.
-3. Open a terminal and navigate to the folder to which the source code was cloned. Make sure make is insntalled. Otherwise install it (sudo apt install make) as explained here. In the main folder, where the MakeFile is, run:
+
+If you use the scripts for traffic generation or PCAP parsing, install their Python dependencies as well:
+
+```
+pip install scipy pandas scapy
+```
+
+## Compilation
+
+Download or clone the source code from this repository. Open a terminal and navigate to the source code folder. In the main folder, where the Makefile is, run:
+
 ```
 make
 ```
-4. If no error was raised, the emulator was compiled on the ./bin folder. It can be run from the source code folder as:
+
+This produces the main executable at:
+
 ```
-./bin/main
+bin/fikore
 ```
-5. The configuration file must be stored in source code folder, with the name "config.ini". A tamplate full-funtional configuration is provided and ready to be used.
+
+The Makefile also builds helper tools, such as `bin/udp_tos_probe`, when running the default target.
+
+## Local Checks
+
+For a quick local check without privileged IP traffic, use:
+
+```
+make test
+make smoke
+```
+
+The `smoke` target runs FikoRE with `tests/smoke_sim.ini`. This is the recommended first check after compiling the project.
+
+## Running FikoRE Directly
+
+The executable accepts the configuration file as the first argument:
+
+```
+./bin/fikore config/offline_umi_n40_npn.ini
+```
+
+If no argument is provided, FikoRE falls back to `./config.ini`:
+
+```
+./bin/fikore
+```
+
+The configuration file does not need to be named `config.ini` anymore. The recommended configuration examples are stored in the `config/` directory.
+
+## Offline Simulated Traffic
+
+For offline simulations with simulated traffic, use:
+
+```
+bash run_scripts/run_offline.sh
+bash run_scripts/run_offline.sh config/offline_umi_n40_npn.ini
+bash run_scripts/run_offline.sh -a config/offline_umi_n40_npn.ini
+```
+
+The `-a` flag also generates DualQ/L4S/NFQUEUE-specific plots. Offline mode usually uses `period: -1`, which makes the emulator run as fast as possible instead of waiting for real-time ticks.
 
 ## Real IP Traffic
 
-To run the emulator with actual IP traffic we need to follow the next steps:
+For real-traffic emulation, the recommended workflow is the NFQUEUE lab described in [Run Scripts and NFQUEUE Lab](Run-Scripts-and-NFQUEUE-Lab). The lab script creates Linux namespaces, `veth` pairs, routes and NFQUEUE rules, and then runs FikoRE on top of that topology.
 
-1. Prepare Netfilter Queues using iptables. For instance, for TCP Uplink and Downlink traffic, we would run the following commands on a Linux terminal or bash script:
+A typical workflow is:
+
 ```
-# [UL] Main Data
-sudo iptables -I INPUT -p tcp --dport %destination_port% -j NFQUEUE --queue-num 0
-
-# [DL] ACK back
-sudo iptables -I INPUT -p tcp --sport %destination_port% -j NFQUEUE --queue-num 1
-
-# [DL] Main Data
-sudo iptables -I INPUT -p tcp --sport %incoming_port% -j NFQUEUE --queue-num 0
-
-# [UL] ACK back
-sudo iptables -I INPUT -p tcp --sport %incoming_port% -j NFQUEUE --queue-num 1
+make
+sudo BACKEND=host UE_COUNT=2 run_scripts/run_fikore_nfqueue_lab.sh up
+bash run_scripts/run_dashboard.sh --host 0.0.0.0 --port 8096
+run_scripts/run_emulated.sh config/emulated_rural_n78_single_with_background.ini
 ```
-With %destination_port% and %incoming_port% being substituted by the user-selected destination and incoming ports.
 
-2. Prepare a single UE which will process this actual IP traffic by preparing the configuration file as:
+For emulation mode, `sudo` is required because namespaces, iptables rules and packet queue access require elevated privileges.
+
+Manual iptables rules are still possible, but they are no longer the recommended entry point. If you configure them manually, the queue numbers must match the `ul_queue_n` and `dl_queue_n` values of the real UE in the `.ini` file.
+
+## Execution Warnings and Troubleshooting
+
+When running the emulated workflow, some scripts also start traffic generators or analyzers. If the script asks for interruption, use Ctrl+C as indicated by the script output. In workflows that launch both FikoRE and traffic processes, a first Ctrl+C stops the emulator and a second Ctrl+C may be needed to stop the traffic process and trigger the final plotting.
+
+If you encounter Python errors such as:
+
 ```
-[UE]
-ue_id: idReal # Arbitrarily chosen by the user
-ue_type: 0
-ul_queue_n: 0 # as determined in the --queue-num parameters
-dl_queue_n: 1 # as determined in the --queue-num parameters
+ModuleNotFoundError: No module named 'numpy'
 ```
-Example setup for an XR offloading scenario testing using the emulator: 
 
-* [XR Offloading Testing: Example Setup](XR-Offloading-Testing)
+it means that your Python environment is missing required libraries. The run scripts prefer the repository virtual environment at `.venv` when it exists.
 
-## Tests
+## Example Configurations
 
-While this section doesn't describe proper testing, as they were not developed (at least yet), it provides some hints of the expected behaviour. If the MakeFile was not changed, the -O3 optimization flag was used and the following parameters were set:
+The repository includes ready-to-use examples:
 
-- Base Frequency: 27.5 GHz
-- Bandwidth: 800MHz
-- TDD: 1UL:4DL
-- Modulation: 256QAM
-- Target UL per user: 5 Mbps
-- Target DL per user: 10 Mbps
-- Metric Type: Proportional Fair
-- Scheduling Mode: 0 (Individual Slots)
-- Scheduling Type: 0 (Grouped in RBGs)
-- Prioritization: Disabled
-
-And the emulator running on a Intel i7-10870H CPU @ 2.20GHz with 8 physical (16 virtual) cores, we got the following performance:
-
-| Number of UEs | ​Mean DL Throughput | ​Mean UL Throughput | ​Mean DL Latency | ​Mean UL Latency | Step Processing Time|
-| ------ | ------ | ------ | ------ | ------ | ------ |
-| 1 | 10 Mbps | 5 Mbps | 3.5 ms | 3.5 ms | <0.01 ms |
-| 10 | 10 Mbps | 5 Mbps | 3.5 ms | 3.5 ms | <0.3 ms |
-| 50 | 10 Mbps | 5 Mbps | >7 ms | >7 ms | <0.5 ms |
-| 100 | 10 Mbps | 5 Mbps | >10 ms | >10 ms | <0.8 ms |
-| 200 | 10 Mbps | 5 Mbps | >15 ms | >15 ms | >1 ms |
+* `config/offline_umi_n40_npn.ini`: offline UMi n40 NPN scenario.
+* `config/offline_rural_n78_vehicular.ini`: offline rural vehicular scenario.
+* `config/offline_indoor_hotspot_n78_pedestrian.ini`: offline indoor scenario.
+* `config/emulated_rural_n78_single_with_background.ini`: recommended real-traffic emulation example.
+* `config/emulated_uma_n78_compare_with_background.ini`: emulated comparison scenario.
+* `config/emulated_umi_n40_npn_compare_with_background.ini`: emulated UMi n40 NPN scenario.

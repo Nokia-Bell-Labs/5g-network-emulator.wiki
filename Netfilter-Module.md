@@ -1,19 +1,44 @@
-We are using [Netfilter Queues](https://www.netfilter.org/projects/libnetfilter_queue/), a user-space library providing an API to packets that have been queued by Linux kernel packet filter. It requires the necessary filtering rule to be set by the user: filter and queue the packets coming in/out a specific port or IP. The filtered packets are added to the configured queue. The emulator already assigns callbacks to each of the queues associated to each of the real-traffic users. The callbacks get the newest packet's info, such as unique ID and size. Virtual packets, identical to the ones created by the simulated traffic generator, are added to the emulator's PDCP/RLC queues. Such packets have the same unique ID as their associated real IP packets. Once a virtual packets has been released or dropped by the emulator, the actual associated IP packet is also released or dropped according to the unique ID.
+We are using [Netfilter Queues](https://www.netfilter.org/projects/libnetfilter_queue/), a user-space library providing an API to packets that have been queued by the Linux kernel packet filter. It requires filtering rules to queue the packets coming in or out through a specific route, port or IP. The filtered packets are added to the configured queue and FikoRE decides if they should be accepted, accepted with CE marking, or dropped.
 
-We implemented a simple class which interfaces with the C API provided by Netfilter Queues to assign callbacks to the configured Netfilter Queues.As we are using Netfilter Queues, a Linux specific library, the emulator must be compiled and run in Linux if the users aims to attach actual IP traffic to it.  This class is instanced for each transmission direction (DL/UL) for each UE attached to actual IP traffic. It configures a callback associated to the specific Netfilter Queue. This callback is added by the PDCP/RLC layer class, which is described later. When ever a pkt is determined to be released or dropped by the emulator, the PDCP/RLC layer can call one of the methods defined by this class to send the appropriate command to Netfilter Queues.
+The recommended way to configure Netfilter Queues is the FikoRE NFQUEUE lab described in [Run Scripts and NFQUEUE Lab](Run-Scripts-and-NFQUEUE-Lab). The lab script creates the namespaces, veth pairs, routes and iptables rules. The `.ini` file only needs to define real UEs with queue numbers matching the lab plan.
 
 The Netfilter Queue configured ID is given to the specific UE using the configuration file:
 
 ```
 [UE]
-# ...
+ue_id: capturedStudy
 ue_type: 0
-ul_queue_n: 0
-dl_queue_n: 1
+ul_queue_n: 100
+dl_queue_n: 101
+n_ues: 1
 ```
+
 Which define:
 
-- ue_type: if 0, real IP traffic is assigned to the user, and the Netfilter Queues defined below are handled.
-- ul_queue_n/dl_queue_n: unique Netfilter Queue ID configured for the UL and DL streams.
+* `ue_type`: if `0`, real IP traffic is assigned to the user, and the configured Netfilter Queues are handled.
+* `ul_queue_n` / `dl_queue_n`: unique Netfilter Queue IDs configured for the UL and DL streams.
+* `n_ues`: number of real UEs created from this group. For a captured UE this is normally `1`.
 
-We specify how to configure the Netfilter Queues in the Usage section.
+In the default lab topology, UE1 uses queues `100/101`, UE2 uses `110/111`, and the same pattern continues with a step of `10`.
+
+## Implementation Flow
+
+FikoRE interfaces with Netfilter Queues through the packet capture module. For every real-traffic UE, each transmission direction uses a `captured_packet_handler` backed by `pkt_capture`. Captured packet metadata is converted into virtual packets with the same packet ID, size and ECN state. These virtual packets enter the common PDCP/RLC flow.
+
+Once the emulator has modeled scheduling, HARQ, delay, queueing and potential losses, the captured packet handler applies one of the final verdicts to the original packet:
+
+* Accept the packet.
+* Accept the packet with CE marking.
+* Drop the packet.
+
+This makes the real traffic experience the emulated radio behavior while keeping the radio and packet-processing logic common between captured and simulated traffic.
+
+## Manual Rules
+
+Manual iptables rules are still possible, but they are not the recommended entry point. If you configure them manually, make sure that:
+
+* The queue numbers match `ul_queue_n` and `dl_queue_n` in the `.ini`.
+* Uplink and downlink traffic are sent to different queues.
+* FikoRE has enough privileges to open the queues and apply verdicts.
+
+For most experiments, use `run_scripts/run_fikore_nfqueue_lab.sh` or `run_scripts/run_emulated.sh` instead.

@@ -1,32 +1,59 @@
-The PDCP/RLC layer represents a very simple abstraction of all the high layer levels within the full stack of 5G networks and beyond. It is in charge of queuing all the IP packets (real and simulated) from all the UEs. One queue is created for each UE. The PDCP/RLC layer communicates the MAC layer, in a Scheduling Request (SR), how many bits are ready for transmission for each UE.  When ever a slot is allocated to an UE by the MAC layer, the IP packets of such UE are split into smaller blocks (if necessary) and moved to the MAC layer queues.  We added the RLC packet re-ordering and re-transmission capabilities. The simplified flow follows:
+The PDCP/RLC layer represents a simple abstraction of the higher layer levels within the full stack of 5G networks and beyond. It is in charge of queuing IP packets from all the UEs, both real and simulated. One queue is created for each UE and transmission direction. The PDCP/RLC layer communicates to the MAC layer, in a Scheduling Request (SR), how many bits are ready for transmission for each UE. Whenever a slot is allocated to an UE by the MAC layer, the IP packets of such UE are split into smaller blocks if necessary and moved through the HARQ model.
+
+We added the RLC packet re-ordering and re-transmission capabilities. The simplified flow follows:
 
 ![PDCPRLC.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/PDCPRLC.svg)
 
-RLC Packet Ordering Capabilities: IP packets are generally larger than the Transport Block Size (TBS) or packet size used for transmission. As the transmitted packets can be retrnasmitted in an HARQ process, they might arrived unordered. The RLC is in charge of reordering and reconstructing the received packets into their corresponding IP packets. If one packet from the IP packet is lost, the entire IP packet is dropped. We emulate this behaviour by checking the correct integrity of the IP packet. The IP packet is not released until all the packets have been received. Besides, RLC also tries to ensure IP packet order (up to an arbitrary timeout). We achieve this attending to the current packet ID and the previous packet ID which is also stored in its header.
+RLC Packet Ordering Capabilities: IP packets are generally larger than the Transport Block Size (TBS) or packet size used for transmission. As the transmitted packets can be retransmitted in an HARQ process, they might arrive unordered. The RLC is in charge of reordering and reconstructing the received packets into their corresponding IP packets. If one packet from the IP packet is lost, the entire IP packet is dropped. We emulate this behaviour by checking the correct integrity of the IP packet. The IP packet is not released until all the packets have been received. Besides, RLC also tries to ensure IP packet order when `order_pkts` is enabled.
 
-Note: No specific 3GPP models/implementations were followed: this module just represents a high level abstraction of the described layers. None of the protocols and interfaces described in the different 3GPP specifications describing these layers are implemented. We just understood this layer as a packet queuer, divider and provider.  
+Note: No specific 3GPP models/implementations were followed: this module just represents a high level abstraction of the described layers. None of the protocols and interfaces described in the different 3GPP specifications describing these layers are implemented. We just understood this layer as a packet queuer, divider and provider.
 
-This module is a complex, built using multiple pieces or classes. We built the following block diagram to give a high level overview of the PDCP/RLC layer:
+## Current Implementation
 
-![PDCPRLCImplementation.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/PDCPRLCImplementation.svg)
+The current implementation uses a common `pdcp_layer` class for both simulated and captured traffic. This class orchestrates:
 
-We can observe how the high level PDCPHandler() class is the one interfacing the different PDCP/RLC processes with other emulator's modules. Within this class there are two instances of the PDCPLayer() class, one for each TX direction. This last class is the one orchestrating the pkt flow between the different queues, according to the instructions coming from other modules. While most of the implemented methods are just interfaces between other modules and the main methods from the different buffers, there is key method which is actually handling the flow between the IP, Release and HARQ buffers. This method, called handle_pkt(), takes the size to be transmitted in bits, along with some arbitrary Channel State Indicators. The logic can be depicted as:
+* `ip_buffer`: stores packets waiting for radio transmission. It can optionally use the DualQ/L4S queue.
+* `harq_handler`: stores packets that must be retransmitted according to the HARQ model.
+* `packet_handler`: abstracts the source and final release/drop behavior.
 
-![HandlePkts.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/HandlePkts.svg)
+There are two packet handler implementations:
 
-The pdcp_layer() class handles 3 main buffers:
+* `simulated_packet_handler`: generates virtual traffic using the configured traffic model and records final simulated packet results.
+* `captured_packet_handler`: consumes packets from Netfilter Queues and applies final verdicts to the original packets.
 
-- IPBuffer: Stores the simulated (virtual or from actual IP traffic) IP packets.
-- HARQBuffer: Stores the packets that must be retransmitted according to the HARQ model.
-- ReleaseBuffer: Releases the simulated IP packets (remove from memory, or release actual IP packets using Netfilter Queues interface)
+This refactoring makes real and simulated traffic share the same PDCP/RLC, HARQ and queueing path. The difference is only the packet source and the final action once the emulated radio behavior has been applied.
 
-The HARQ and Release Buffers have ready packets when the buffer's front packet target delay has been met. By doing this we make sure all the modeled delay, both on the  HARQ side and release side (backhauling delay) are considered. The buffers are handled by the ip_buffer(), harq_handler() and release_handler() classes. The harq_handler() also includes the retransmissions estimation model described in section C.6.
+## Packet Delay Budget
 
-**Actual IP Traffic Handling** 
+Each UE can define a packet delay budget:
 
-The main difference between the real/virtual traffic handling is that in the virtual case, we dont move the packets around to reduce the processing overhead. We only store statistics of consumed and drop packets and latencies, but we ignore the packet indexes or RLC re-ordering. Consequently, the PDCP Layer behaves slightly different when actual IP traffic is assigned to a virtual UE. The main differences are in the classes pdcp_layer() and release_handler() classes. We created to inheriting class from each of them, pdcp_layer_ip() and release_handler_ip() respectively. In pdcp_layer_ip() the main callback receiving the IP packets queued by Netfilter is set. This callback, creates and queue the virtual IP packets using the meta-info received by the callback.
+```
+[UE]
+pkt_delay_budget: 0.300
+```
 
-There is a PDCP Handler instance for each UE handling its own UL/DL packet flow. However, the configuration parameters are identical for all the UEs:
+The value is expressed in seconds. Packets older than the allowed budget are dropped from the IP buffer or HARQ buffer. This is useful when emulating latency-sensitive traffic, because packets that missed their budget should not consume additional radio resources.
+
+## Actual IP Traffic Handling
+
+For actual IP traffic, captured packet metadata is pushed into the same PDCP/RLC flow as simulated packets. The metadata includes the packet ID, size and ECN state. When the virtual packet is finally released, CE-marked or dropped, the captured packet handler applies the corresponding verdict to the original packet in the NFQUEUE.
+
+The queue IDs are configured in the UE section:
+
+```
+[UE]
+ue_type: 0
+ul_queue_n: 100
+dl_queue_n: 101
+n_ues: 1
+```
+
+See [Netfilter Module](Netfilter-Module) and [Run Scripts and NFQUEUE Lab](Run-Scripts-and-NFQUEUE-Lab) for setup details.
+
+## Configuration Parameters
+
+There is a PDCP/RLC configuration shared by all UEs:
+
 ```
 [PDCP_RLC]
 backhaul_d: 0.003
@@ -34,12 +61,10 @@ backhaul_d_var: 0.0
 order_pkts: true
 
 [MACLayer]
-# ...
 max_rtx_ul: 4
 max_rtx_dl: 4
 
 [PHYLayer]
-# ...
 air_delay_var_ul: 0.0
 rtx_period_ul: 0.004
 rtx_period_var_ul: 0
@@ -51,14 +76,19 @@ rtx_period_var_dl: 0
 rtx_proc_delay_dl: 0.002
 rtx_proc_delay_var_dl: 0.0
 ```
+
 Which define:
 
-- max_rtx_ul/dl: max number of retransmissions for UL/DL HARQ packets.
-- air_delay_var: added variance to the delay comming from the air propagation.
-- rtx_period_ul/dl: ack/nack delay in seconds for UL/DL HARQ packets.
-- rtx_period_ul/dl_var: white noise spread around the ack/nack delay in seconds for UL/DL HARQ packets.
-- rtx_proc_delay_ul/dl: ack/nack processing delay in seconds for UL/DL HARQ packets.
-- rtx_proc_delay_ul/dl_var: white noise spread around the ack/nack processing delay in seconds for UL/DL HARQ packets.
-- backhaul_d: backhauling delay, use for Release buffer.
-- backhaul_d_var: white noise spread around the backhauling delay.
-- order_pkts: enable/disable RLC reordering. 
+* `max_rtx_ul` / `max_rtx_dl`: maximum number of retransmissions for UL/DL HARQ packets.
+* `air_delay_var_*`: added variance to the delay coming from air propagation.
+* `rtx_period_*`: ACK/NACK delay in seconds for HARQ packets.
+* `rtx_period_var_*`: white noise spread around the ACK/NACK delay in seconds.
+* `rtx_proc_delay_*`: ACK/NACK processing delay in seconds.
+* `rtx_proc_delay_var_*`: white noise spread around the processing delay.
+* `backhaul_d`: backhauling delay before final packet release.
+* `backhaul_d_var`: white noise spread around the backhauling delay.
+* `order_pkts`: enable/disable RLC reordering for captured traffic.
+
+## L4S / DualQ Integration
+
+The IP buffer can be configured to use DualQ/L4S behavior for a specific UE. When enabled, packets are separated according to their ECN state and the queue may CE-mark or drop packets according to the AQM model. See [L4S and DualQ](L4S-and-DualQ).
