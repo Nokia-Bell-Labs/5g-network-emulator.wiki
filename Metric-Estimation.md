@@ -8,3 +8,22 @@ As we have already mentioned, one of the key processes in our emulator is the re
 - Distributed Delay: the gaol is to fulfill the delay requirements of the individual users.
 
 Besides, we have also provided the emulator with user prioritization capabilities. We achieve this in a very simple manner: regardless the chosen metric, each UE has a prioritization level assigned (if user prioritization is enabled). Later, in each timestep, the estimated metric is multiplied by the prioritization level. This approach is extremely simple but it does the job. The user should, however, carefully choose this prioritization levels to fulfill its own requirements.
+
+## Where the UE priority is applied
+
+The six metric functions return the base expression, **without** the UE priority. The
+priority is applied afterwards, in `phy_layer::get_metric`, over the value the metric
+produced.
+
+The reason is that `metric_v[]` is only rewritten when the CQI is refreshed. With the
+priority folded into that cached value, changing it at runtime would take up to
+`cqi_period` to be felt, and the delay would depend on where each UE happens to be in
+its CQI cycle. Applying it at the point of reading makes the change effective on the
+next TTI for every UE at once.
+
+Two consequences worth knowing:
+
+* The priority is **absolute**: the runtime knob replaces the `.ini` value instead of
+  multiplying it. Without a control plane the behaviour is the configured one.
+* Under **Round Robin** the priority is ignored, as it always was: `get_metric` derives
+  to the round robin rotation before the multiplication happens.

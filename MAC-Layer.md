@@ -145,3 +145,20 @@ Which define:
 - n_dl_slots: number of DL slots within a TDD configuration pattern.
 - n_ul_slots: number of UL slots within a TDD configuration pattern.
 - transition_c: Transition configuration which determines the number of DL/UL Resource Elements available within the transtion (DL <-> UL) slot.
+
+## Runtime control at the MAC layer
+
+Two things the scheduler now reads from the per-UE control state
+([Runtime Control](Runtime-Control)):
+
+* **Priority** is applied in `phy_layer::get_metric`, on top of the value produced by the
+  metric, instead of inside the metric itself. See
+  [Metric Estimation](Metric-Estimation).
+* **A UE is a candidate** only if it is attached, has data, has a positive bits per
+  symbol and has tokens left in its rate bucket. The bucket is refilled once per TTI, and
+  a UE without tokens simply does not compete for the RBG.
+
+The round robin rotation runs over the **attached** UEs, using a dense rank rather than
+the UE id and the total count, so that a detached UE does not take a turn. Without this,
+its slot would not go unused: `max_metric_handler::evaluate` accepts a metric of `0.0`,
+so the last candidate with data would take it.

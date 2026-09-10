@@ -5,3 +5,40 @@ All the configurable parameters can be manually selected by the user. The curren
 Variable1: value
 ```
 The comments are preceeded by a #. In "[ ]" we define the superclass to which the following variables are part of. The variables are defined followed by a ":" with NO spaces. The value is written right after, with a space in between the ":" and the value. 
+
+## [Control]
+
+Runtime control plane. Without this section the emulator behaves exactly as it always
+has. Full description in [Runtime Control](Runtime-Control).
+
+```
+[Control]
+enabled: true
+transport: unix          # unix | tcp | file | none
+address: /tmp/fikore-control.sock
+port: 0                  # tcp only
+sync_mode: async         # async | barrier
+credit_timeout_ms: 30000
+on_timeout: continue     # continue | abort
+timeline_file: none      # NDJSON script, used by transport: file
+journal_file: none       # every applied command, in the same format
+max_cmds_per_tick: 256
+```
+
+* **enabled**: turns the control plane on. Off by default.
+* **transport**: `unix` and `tcp` open a socket with its own thread; `file` replays a
+  NDJSON script from disk and needs no network; `none` leaves the plane inert.
+* **address / port**: unix socket path, or bind address and port for tcp. The unix
+  socket is created with mode 0600, and a tcp address outside loopback is warned about at
+  startup because the channel has no authentication.
+* **sync_mode**: `async` never waits. `barrier` only advances up to the granted TTI, and
+  is refused with a warning when `period > 0`.
+* **credit_timeout_ms / on_timeout**: how long the barrier waits for credit, and whether
+  to carry on or end the run when it does not arrive.
+* **timeline_file**: NDJSON script applied by simulated time.
+* **journal_file**: every applied command, written in the same format, so a session can
+  be replayed as a script.
+* **max_cmds_per_tick**: upper bound on commands applied in a single step.
+
+In `[Monitoring]`, `emit_control` (default `true`) controls the `control` measurement,
+which reports what the control plane did in each window.

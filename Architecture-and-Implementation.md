@@ -51,3 +51,23 @@ The implemented organization overview is reflected in the following figure, and 
 * [User Equipment (UE)](User-Equipment)
 * [Data Logging](Data-Logging)
 * [Overall Flow](Overall-Flow)
+
+## Runtime control module
+
+`include/utils/control/` and `src/utils/control/` mirror the structure of
+`utils/monitoring/`: a configuration struct filled from the `.ini`, a manager owned by
+`simulator` (a member, not a singleton), and pluggable transports behind an interface.
+
+* `control_manager` applies everything at the start of `simulator::step()`, where both
+  thread pools are parked.
+* `control_transport` has two implementations: `transport_file`, which replays a NDJSON
+  script, and `transport_socket`, which owns a thread and speaks the same NDJSON over a
+  unix or TCP stream.
+* `param_registry` holds the knob catalogue: name, type, unit, range, description and
+  applier. It lives entirely on the write side; the scheduling loop never sees it.
+* `ue_overrides` is a plain struct owned by each `ue`, with no pointers into it: the UE
+  vector is grown with `emplace_back` before `ue_handler::init()`, so a pointer taken
+  during construction would dangle after a reallocation. The values PHY needs are passed
+  by value at the call site.
+
+See [Runtime Control](Runtime-Control) for the user-facing description.

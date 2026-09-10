@@ -15,3 +15,15 @@ Which define:
 
 * period: of the signal triggering, in ms. If set to <0, simulation mode, the emulator runs as fast as possible.
 * duration: duration of the simulation in s.
+
+## Runtime control in real time
+
+The control plane described in [Runtime Control](Runtime-Control) works in real time as
+well: commands are applied at the start of the step, before the MAC layer, and cost
+nothing measurable when the inbox is empty.
+
+What is **not** available in real time is `sync_mode: barrier`. Blocking the simulation
+thread until an external controller grants credit means missing the 1 ms deadline, which
+is the whole point of this mode. The emulator refuses it at startup: with `period > 0`
+the mode degrades to `async` and a warning is written to the log. Use the barrier in
+fast mode, where simulated time is what is being gated.
