@@ -52,7 +52,7 @@ as it always has.
 
 ## The catalogue
 
-Eleven knobs, and `describe` (or `GET /schema`) is the authoritative list at runtime.
+Fourteen knobs, and `describe` (or `GET /schema`) is the authoritative list at runtime.
 
 | Name | Type | Unit | Range | Effect |
 |---|---|---|---|---|
@@ -67,6 +67,9 @@ Eleven knobs, and `describe` (or `GET /schema`) is the authoritative list at run
 | `mobility.pos_x_m` | number | m | clamped to the apothem | X coordinate |
 | `mobility.pos_y_m` | number | m | clamped to the apothem | Y coordinate |
 | `mobility.speed_kmh` | number | km/h | >= 0 | Target speed |
+| `dl.inject_bytes` | number | bytes | >= 0 | Hands N bytes to the UE now. **Incremental** |
+| `ul.inject_bytes` | number | bytes | >= 0 | Same, uplink |
+| `pkt_delay_budget_s` | number | s | 0.001..60 | Delay budget of the PDCP buffers |
 
 ### Naming rules
 
@@ -105,6 +108,14 @@ and stops taking a turn in the round robin rotation. Its source keeps being drai
 discarded, so a real UE does not back its netfilter queue up in the kernel. Re-enabling
 it is like a terminal joining: empty buffers, last known position, and averaged
 statistics carried over from before.
+
+**`inject_bytes` is client driven traffic**, the runtime twin of the file based
+generator: the client hands over bytes and decides the pacing, and the emulator
+packetizes and queues them. It adds to the configured traffic rather than replacing it.
+It is the only incremental knob in the catalogue, so its read returns the cumulative
+total and a client that retries can tell whether its injection landed. Mind
+`pkt_delay_budget_s`: whatever does not make it out in time is discarded as expired. See
+[Traffic Generator](Traffic-Generator).
 
 **`sinr_offset_db` moves the reported RSRP too.** It is added where the SINR is derived,
 which is the consistent behaviour if the offset stands for power or losses.
@@ -151,6 +162,12 @@ is closed with an explicit message.
 
 **One client at a time.** A second connection is answered with
 `{"op":"error","reason":"control channel already in use"}` and closed.
+
+`get` returns, besides the knob values, a `state` block per direction with cumulative
+counters: bytes injected, delivered, expired and dropped, what is still queued, the age
+of the oldest packet and the recent latency. It is resolved at the quiescent point and in
+simulated time, which makes it exact, unlike the telemetry, whose aggregator flushes on
+wall clock.
 
 Operations are `set`, `get`, `describe`, `ping` and `grant`. Targets are `ue/<id>`,
 `ue/*` and `cell`; on `cell` only `grant`, `describe` and `ping` make sense.
