@@ -26,3 +26,13 @@ Which define:
  - log_mobility: enable/disable mobility model logging
  - log_freq: period between logs in ms
  - log_mac: enable/disable MAC layer's logging
+
+## Watching a run live
+
+Besides the logs, the control API serves a web dashboard that consumes the same Influx
+line protocol over UDP: telemetry panels, the UE trajectory and a control panel. See
+[Web Dashboard](Web-Dashboard). It subscribes to an extra output in `[Monitoring]` and
+does not replace the one feeding Telegraf.
+
+For offline runs the logs are the better tool: they are deterministic and
+`py_analyzers/draw_ue.py` and `draw_mac.py` read them.

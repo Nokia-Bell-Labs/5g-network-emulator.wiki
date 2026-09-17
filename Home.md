@@ -27,3 +27,4 @@ Main sections:
 * [Architecture and Implementation Details](Architecture-and-Implementation)
 * [Compilation and Usage](Compilation-and-Usage)
 * [Runtime Control](Runtime-Control)
+* [Web Dashboard](Web-Dashboard)
