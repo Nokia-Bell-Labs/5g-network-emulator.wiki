@@ -6,6 +6,15 @@ Variable1: value
 ```
 The comments are preceeded by a #. In "[ ]" we define the superclass to which the following variables are part of. The variables are defined followed by a ":" with NO spaces. The value is written right after, with a space in between the ":" and the value. 
 
+## [Global]
+
+* **seed**: run seed, an integer. It selects which realization of the stochastic models
+  the run explores, and two runs with the same seed are identical. Absent, `random_v`
+  decides: `true` seeds from the wall clock and `false` behaves as seed `0`. The
+  configured variances are honoured either way -reproducibility is not the absence of
+  stochasticity- and each generator draws from its own stream, so fading, mobility,
+  background traffic and each UE are independent and repeatable.
+
 ## [Control]
 
 Runtime control plane. Without this section the emulator behaves exactly as it always
@@ -20,6 +29,7 @@ port: 0                  # tcp only
 sync_mode: async         # async | barrier
 credit_timeout_ms: 30000
 on_timeout: continue     # continue | abort
+on_peer_loss: abort      # abort | continue
 timeline_file: none      # NDJSON script, used by transport: file
 journal_file: none       # every applied command, in the same format
 max_cmds_per_tick: 256
@@ -35,6 +45,10 @@ max_cmds_per_tick: 256
   is refused with a warning when `period > 0`.
 * **credit_timeout_ms / on_timeout**: how long the barrier waits for credit, and whether
   to carry on or end the run when it does not arrive.
+* **on_peer_loss**: what to do in barrier mode when a controller that had connected goes
+  away. `abort`, the default, ends the run: nothing would drive it any more, and the rest
+  of the output would be a silence recorded as if it were data. `continue` carries on
+  free running for the rest of the run, which is what an interactive session wants.
 * **timeline_file**: NDJSON script applied by simulated time.
 * **journal_file**: every applied command, written in the same format, so a session can
   be replayed as a script.

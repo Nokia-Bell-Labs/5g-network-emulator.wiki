@@ -42,6 +42,7 @@ port: 0                  ; tcp only
 sync_mode: async         ; async | barrier
 credit_timeout_ms: 30000
 on_timeout: continue     ; continue | abort
+on_peer_loss: abort      ; abort | continue
 timeline_file: none      ; NDJSON script, for transport: file
 journal_file: none       ; every applied command, in the same format
 max_cmds_per_tick: 256
@@ -120,6 +121,29 @@ total and a client that retries can tell whether its injection landed. Mind
 **`sinr_offset_db` moves the reported RSRP too.** It is added where the SINR is derived,
 which is the consistent behaviour if the offset stands for power or losses.
 
+### Several objects over one UE
+
+A client moving more than one transfer over the same UE needs to know which of them
+arrived. `inject` labels the bytes with a tag, an integer it chooses; the emulator
+attaches it to the packets it generates, carries it through fragmentation and HARQ, and
+counts what happened to each tag's bits:
+
+```json
+{"id":1,"cmds":[{"op":"inject","target":"ue/3","tag":7,"dl.bytes":12000}]}
+{"id":2,"cmds":[{"op":"forget","target":"ue/3","tag":7}]}
+```
+
+Tag `0` is the generator's traffic and is not accounted for; `dl.inject_bytes` is the
+untagged form and is equivalent to it. The counters appear in the `objects` block of
+`get`, as `delivered_bytes`, `dropped_bytes` and `expired_bytes` per tag. What is in
+none of the three is still in flight, which the client can work out because it knows how
+much it injected. The emulator does not: it never learns how big an object is, which is
+why `forget` exists rather than the counters expiring on their own.
+
+**The account is per object, but the queue is not.** A UE has one FIFO, so an object that
+overfeeds it pushes its neighbours past the delay budget too, and they expire behind it.
+Whatever bounds the injection has to be per UE.
+
 ## Talking to it
 
 ### A script, with no network
@@ -164,13 +188,25 @@ is closed with an explicit message.
 `{"op":"error","reason":"control channel already in use"}` and closed.
 
 `get` returns, besides the knob values, a `state` block per direction with cumulative
-counters: bytes injected, delivered, expired and dropped, what is still queued, the age
-of the oldest packet and the recent latency. It is resolved at the quiescent point and in
-simulated time, which makes it exact, unlike the telemetry, whose aggregator flushes on
-wall clock.
+counters: bytes injected, delivered, expired, dropped and retransmitted, what is still
+queued, the age of the oldest packet, the recent latency, the mean SINR and the live
+objects. It is resolved at the quiescent point and in simulated time, which makes it
+exact, unlike the telemetry, whose aggregator flushes on wall clock.
 
-Operations are `set`, `get`, `describe`, `ping` and `grant`. Targets are `ue/<id>`,
-`ue/*` and `cell`; on `cell` only `grant`, `describe` and `ping` make sense.
+The retransmission counter reads zero in this build: the BLER model behind
+`harq_handler::get_rtx` is compiled out, so the radio never asks for a second attempt.
+With it out, the delay budget and the AQM are the only ways a byte is lost.
+
+Operations are `set`, `get`, `describe`, `ping`, `grant`, `inject` and `forget`. Targets
+are `ue/<id>`, `ue/*` and `cell`; on `cell` only `grant`, `describe` and `ping` make
+sense.
+
+**Two rules a client has to get right.** A command carrying `at_tti` is applied when the
+emulator reaches that TTI, so in barrier mode you must not wait for its acknowledgement
+before granting the credit that takes you there: write the commands, write the grant,
+then read. And `grant` is answered from the socket thread while everything else is
+answered at the quiescent point, so replies do not come back in the order they were
+sent. Match them by `id`.
 
 **A message is validated whole before anything is applied**, so a `ue/*` carrying one bad
 value does not leave half the UEs updated. There is no deduplication by `id` and there
@@ -208,9 +244,11 @@ Three things worth knowing:
 
 * **Barrier is refused in real time.** With `period > 0` it degrades to `async` with a
   warning at startup: blocking the wall clock defeats the mode.
-* **Losing the peer fails open, for good.** If a controller that had connected goes away,
-  the emulator switches to `async` for the rest of the run. An unattended run finishes
-  instead of hanging, and does not pretend to be synchronised if someone reconnects.
+* **Losing the peer ends the run, unless you say otherwise.** If a controller that had
+  connected goes away, `on_peer_loss: abort` -the default- stops the run: nothing would
+  drive it any more. With `continue` the emulator switches to `async` for the rest of the
+  run instead, so an unattended session finishes rather than hanging, and does not
+  pretend to be synchronised if someone reconnects.
 * `credit_timeout_ms` and `on_timeout` decide what happens when no credit arrives:
   carry on, or end the run.
 
@@ -223,7 +261,7 @@ Set `journal_file` and every applied command is written down with its `at_tti`:
 ```
 
 A journal line is a valid script line. Feed the journal back as `timeline_file` on a run
-with `random_v: false` and you get the same output byte for byte, with every command
+with the same `seed` and you get the same output byte for byte, with every command
 applied on the same step. An interactive session becomes a repeatable experiment with no
 conversion in between.
 
