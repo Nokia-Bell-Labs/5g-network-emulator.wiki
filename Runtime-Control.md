@@ -41,11 +41,12 @@ address: /tmp/fikore-control.sock
 port: 0                  ; tcp only
 sync_mode: async         ; async | barrier
 credit_timeout_ms: 30000
-on_timeout: continue     ; continue | abort
+on_timeout: abort        ; abort | continue
 on_peer_loss: abort      ; abort | continue
 timeline_file: none      ; NDJSON script, for transport: file
 journal_file: none       ; every applied command, in the same format
-max_cmds_per_tick: 256
+max_cmds_per_tick: 256   ; async / real time only; barrier applies the whole TTI
+max_object_events: 65536 ; replay log for incremental object feedback
 ```
 
 Without a `[Control]` section the control plane is off and the emulator behaves exactly
@@ -135,14 +136,102 @@ counts what happened to each tag's bits:
 
 Tag `0` is the generator's traffic and is not accounted for; `dl.inject_bytes` is the
 untagged form and is equivalent to it. The counters appear in the `objects` block of
-`get`, as `delivered_bytes`, `dropped_bytes` and `expired_bytes` per tag. What is in
-none of the three is still in flight, which the client can work out because it knows how
-much it injected. The emulator does not: it never learns how big an object is, which is
-why `forget` exists rather than the counters expiring on their own.
+`get`, as `delivered_bytes`, `dropped_bytes`, `expired_bytes` and `ce_bytes` per tag.
+What is in none of the first three is still in flight, which the client can work out
+because it knows how much it injected. The emulator does not: it never learns how big an
+object is, which is why `forget` exists rather than the counters expiring on their own.
+
+### Why the bytes were lost
+
+`expired_bytes` and `dropped_bytes` are not two names for the same event, and
+`dropped_bytes` is itself a sum, reported broken down as `queue_dropped_bytes` and
+`radio_dropped_bytes`:
+
+| Counter | What happened |
+| :-- | :-- |
+| `expired_bytes` | The packet sat longer than `pkt_delay_budget_s`. Deterministic, and about that packet's own age |
+| `queue_dropped_bytes` | The AQM asked the sender to slow down, a full buffer tail-dropped, or the UE was detached and its queues emptied |
+| `radio_dropped_bytes` | HARQ retransmissions exhausted |
+
+`expired_bytes` and `queue_dropped_bytes` are the pair worth not confusing. **An AQM drop
+is not a late packet.** The dual queue fires off its own target, 15 ms by default, while
+the delay budget defaults to 350 ms; a packet dropped by the AQM would have gone out well
+inside its budget. The drop is probabilistic and it looks at the head of the queue rather
+than at the packet it sacrifices, so a freshly arrived packet can be the one that pays.
+Raising `pkt_delay_budget_s` therefore does not stop AQM drops, and `expired_bytes`
+staying at zero does not mean nothing was lost to congestion.
+
+Only `radio_dropped_bytes` means the link itself is bad. A client asking "should I send
+less, or is the radio bad?" reads those two and ignores the rest.
+
+`dropped_bytes` remains the sum of the two, so `delivered + dropped + expired` still adds
+up to what was injected. The same counters appear per direction in the `state` block,
+suffixed `_total`.
 
 **The account is per object, but the queue is not.** A UE has one FIFO, so an object that
 overfeeds it pushes its neighbours past the delay budget too, and they expire behind it.
 Whatever bounds the injection has to be per UE.
+
+### Incremental object feedback
+
+Transport models should use `events` instead of serialising the complete live-object
+map every TTI:
+
+```json
+{"id":7,"cmds":[{"op":"events","after":123,"include_state":false}]}
+```
+
+The result carries only counter movements newer than `after`:
+
+```json
+{"cursor":125,"events":[
+  {"seq":124,"at_tti":939,"target":"ue/0","dir":"dl","tag":8817,
+   "delivered_bytes":1500,"ce_bytes":1500},
+  {"seq":125,"at_tti":939,"target":"ue/1","dir":"dl","tag":730,
+   "expired_bytes":1500}
+]}
+```
+
+These are deltas, not terminal declarations: a tag may be injected more than once and
+only its owner knows the total size. `after` means that the client consumed everything
+through that cursor. Newer events stay in the replay log, so retrying the same cursor
+does not lose feedback. The first call uses `after: 0` and starts the subscription at
+that quiescent point.
+
+`include_state: true` adds compact cumulative queue, latency, SINR and per-UE counters
+without knobs or the object map. A harness normally asks for it only at the end of its
+telemetry window.
+
+The replay log is bounded by `max_object_events`. Overflow aborts a barrier run before
+feedback is lost. Async mode reports a gap and requires an atomic snapshot and reset:
+
+```json
+{"id":8,"cmds":[{"op":"events","after":0,"resync":true}]}
+```
+
+The snapshot is the same full UE/object state as `get ue/*`; collection restarts at the
+same quiescent point, with no unobserved interval between the two.
+
+### Congestion marks on injected traffic
+
+`inject` takes an optional `ecn`, which is what the generated packets declare in the IP
+header's ECN field: `not-ect`, `ect0`, `ect1` (`l4s` is accepted as a synonym) or `ce`.
+It defaults to `not-ect`, so a client that says nothing gets exactly what it got before.
+
+```json
+{"id":1,"cmds":[{"op":"inject","target":"ue/3","tag":7,"dl.bytes":12000,"ecn":"ect1"}]}
+```
+
+This is what the dual queue classifies on. Traffic declaring ECT(1) goes to the L4S queue
+and is marked with CE rather than dropped, so a scalable sender driving the emulator
+through the control plane has a congestion signal to react to. Without the field,
+injected traffic is not-ECT and can only ever be dropped, which limits what an external
+sender can be: classic, or nothing.
+
+`ce_bytes` counts the marks, per object and in bytes of payload that arrived. A mark is
+not a fate: `delivered + dropped + expired` still adds up to what was injected, and
+`ce_bytes` is a subset of `delivered_bytes`. Marks are per object rather than per UE
+because a sender needs the marks of its own flow, and one UE can carry several.
 
 ## Talking to it
 
@@ -188,25 +277,34 @@ is closed with an explicit message.
 `{"op":"error","reason":"control channel already in use"}` and closed.
 
 `get` returns, besides the knob values, a `state` block per direction with cumulative
-counters: bytes injected, delivered, expired, dropped and retransmitted, what is still
-queued, the age of the oldest packet, the recent latency, the mean SINR and the live
-objects. It is resolved at the quiescent point and in simulated time, which makes it
+counters: bytes injected, delivered, expired, dropped -with its three causes broken out-
+and retransmitted, what is still queued, the age of the oldest packet, the recent
+latency, the mean SINR and the live objects. It is resolved at the quiescent point and in simulated time, which makes it
 exact, unlike the telemetry, whose aggregator flushes on wall clock.
 
 The retransmission counter reads zero in this build: the BLER model behind
 `harq_handler::get_rtx` is compiled out, so the radio never asks for a second attempt.
 With it out, the delay budget and the AQM are the only ways a byte is lost.
 
-Operations are `set`, `get`, `describe`, `ping`, `grant`, `inject` and `forget`. Targets
-are `ue/<id>`, `ue/*` and `cell`; on `cell` only `grant`, `describe` and `ping` make
-sense.
+Operations are `set`, `get`, `describe`, `ping`, `grant`, `inject`, `forget` and
+`events`. Targets are `ue/<id>`, `ue/*` and `cell`; `events` is cell-wide and needs no
+explicit target.
 
-**Two rules a client has to get right.** A command carrying `at_tti` is applied when the
-emulator reaches that TTI, so in barrier mode you must not wait for its acknowledgement
-before granting the credit that takes you there: write the commands, write the grant,
-then read. And `grant` is answered from the socket thread while everything else is
-answered at the quiescent point, so replies do not come back in the order they were
-sent. Match them by `id`.
+**Three rules a client has to get right.** A command carrying `at_tti` is applied when
+the emulator reaches that TTI, so in barrier mode you must not wait for its
+acknowledgement before granting the credit that takes you there: write the commands,
+write the grant, then read. And `grant` is answered from the socket thread while
+everything else is answered at the quiescent point, so replies do not come back in the
+order they were sent.
+
+The third is the one that will cost you a day if you get it wrong. **A message of N
+commands is answered N times, once per command, and every one of those replies carries
+the `id` of the message, not of the command.** So `id` identifies the message and cannot
+tell two commands of the same message apart: a client demultiplexes by *counting*
+replies, in the order the commands were written, and must drain all N before writing
+again. Read one reply per message and the unread ones stay in the socket, the stream
+desynchronises, and the symptom is not an error but plausible-looking answers belonging
+to earlier commands.
 
 **A message is validated whole before anything is applied**, so a `ue/*` carrying one bad
 value does not leave half the UEs updated. There is no deduplication by `id` and there
@@ -249,8 +347,11 @@ Three things worth knowing:
   drive it any more. With `continue` the emulator switches to `async` for the rest of the
   run instead, so an unattended session finishes rather than hanging, and does not
   pretend to be synchronised if someone reconnects.
-* `credit_timeout_ms` and `on_timeout` decide what happens when no credit arrives:
-  carry on, or end the run.
+* `credit_timeout_ms` and `on_timeout` decide what happens when no credit arrives.
+  The default is `abort`; `continue` explicitly accepts an unsynchronised result.
+
+An aborted process is not a successful process: lost peer returns 74, credit timeout
+75, and event-backlog/protocol integrity failure 76. Normal completion alone returns 0.
 
 ## Reproducing a session
 
