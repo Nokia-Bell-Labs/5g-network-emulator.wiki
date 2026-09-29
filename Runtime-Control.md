@@ -290,6 +290,12 @@ Operations are `set`, `get`, `describe`, `ping`, `grant`, `inject`, `forget` and
 `events`. Targets are `ue/<id>`, `ue/*` and `cell`; `events` is cell-wide and needs no
 explicit target.
 
+`ue/<id>` accepts either the numeric scheduler index or the textual `ue_id` from
+the configuration. A single `ue_id: car` is `ue/car`; a section with `n_ues: 2`
+creates `ue/car_0` and `ue/car_1`. Replies keep the numeric `target` for backwards
+compatibility and add the textual `ue_id`. Compact event state also reports
+`mobility.pos_x_m`, `mobility.pos_y_m` and `mobility.speed_kmh`.
+
 **Three rules a client has to get right.** A command carrying `at_tti` is applied when
 the emulator reaches that TTI, so in barrier mode you must not wait for its
 acknowledgement before granting the credit that takes you there: write the commands,
