@@ -99,7 +99,7 @@ n_ues: 1
 n_antennas: 1
 alpha_ul: 0.8
 nominal_pusch_p0: -60
-set_ul_pow: true
+ul_power_mode: fractional
 tx_power_ul: 23
 cqi_period: 5
 ri_period: 5
@@ -130,7 +130,6 @@ time_target_var: 0
 priority: 4
 delta_metric: 1.0
 delay_t_metric: 0.1
-beta_metric: 0.5
 pkt_delay_budget: 0.300
 l4s_dual_queue: true
 l4s_target_ms: 15
@@ -140,7 +139,9 @@ l4s_range_us: 9000
 l4s_k: 2.0
 l4s_classic_guard_ms: 1.0
 ue_height: 1.5
-o2i: 12
+ue_location_type: vehicle
+building_penetration: none
+vehicle_penetration: standard
 ```
 
 Which define:
@@ -152,7 +153,7 @@ Which define:
 * `n_antennas`: number of UE antennas.
 * `alpha_ul`: factor controlling uplink power adjustment based on path loss.
 * `nominal_pusch_p0`: target received power for PUSCH.
-* `set_ul_pow`: when true, use the configured uplink transmission power model.
+* `ul_power_mode`: `fixed` transmits `tx_power_ul` split over the granted PRBs (the former `set_ul_pow: true`); `fractional` requests P0 + alpha * PL + 10 log10(M) and caps it at `tx_power_ul`. The shipped scenarios use `fractional`.
 * `tx_power_ul`: uplink UE transmission power.
 * `cqi_period` / `ri_period`: CSI and Rank Indicator update periods in ms.
 * `scaling_factor`: throughput scaling factor used for carrier aggregation calculations.
@@ -170,11 +171,16 @@ Which define:
 * `speed` / `speed_var`: target speed and variation in km/h.
 * `max_distance`: maximum distance to the gNB.
 * `time_target` / `time_target_var`: time target used by mobility models.
-* `priority`, `delta_metric`, `delay_t_metric`, `beta_metric`: parameters used by scheduler metrics.
+* `priority`, `delta_metric`, `delay_t_metric`: parameters used by scheduler metrics. `beta_metric` is rejected under PF and BET, which take `throughput_time_window_ms` and `priority` instead; see [Metric Estimation](Metric-Estimation).
 * `pkt_delay_budget`: packet delay budget in seconds; expired packets are dropped.
 * `l4s_*`: DualQ/L4S configuration parameters. See [L4S and DualQ](L4S-and-DualQ).
 * `ue_height`: UE height above ground in meters.
-* `o2i`: outdoor-to-indoor condition. Current values are `10` outdoor, `11` in building, `12` in car and `13` random.
+* `ue_location_type`: `outdoor`, `indoor`, `vehicle` or `random`.
+* `building_penetration`: `none`, `low_loss` or `high_loss`; used by indoor UEs.
+* `vehicle_penetration`: `standard` or `metallized`; used by vehicle UEs.
+* `o2i`: deprecated integer form of the three keys above. It is still read, with a warning.
+
+The environment model is described in [`docs/o2i-v2.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/o2i-v2.md).
 
 ## Scenario Configuration
 
@@ -187,7 +193,10 @@ Which define:
 
 * `scenario_type`: propagation scenario ID. Current values are `0` Urban Microcell, `1` Urban Macrocell, `2` Rural Macrocell, `3` Indoor Open Office, `4` Indoor Mixed Office and `5` Indoor Shopping Mall.
 
-FikoRE selects the closest available macroscopic fading map for the selected scenario and carrier frequency. These maps are stored in `include/maps_scenarios/`.
+* `map_file`: optional. Selects a macroscopic map explicitly instead of looking one up.
+* `allow_nearest_map_fallback`: `true` or `false`. Without an explicit `map_file`, FikoRE selects the map for the scenario and carrier frequency; when no map matches the carrier frequency it stops with an error unless this is `true`, in which case the closest one is used and a warning is logged.
+
+The maps are stored in `include/maps_scenarios/`. Their provenance and the v1/v2 file schema are in [`docs/map-provenance.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/map-provenance.md) and [`docs/map-schema-v2.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/map-schema-v2.md).
 
 ## eNB Configuration
 
@@ -234,7 +243,10 @@ Which define:
 
 ```
 [MACLayer]
-metric_type: 5
+metric_type: 6
+pf_alpha: 1.0
+throughput_time_window_ms: 100.0
+throughput_intra_tti_update: allocation_unit
 log_freq: 10
 log_mac: true
 mimo_layers: 1
@@ -244,6 +256,7 @@ numerology: 1
 max_rtx_ul: 4
 max_rtx_dl: 4
 mcs_tables: true
+harq_model: legacy_bler
 scheduling_mode: 0
 scheduling_type: 1
 scheduling_config: 1
@@ -257,6 +270,9 @@ ratio_DL_UL: 0.7
 Which define:
 
 * `metric_type`: scheduler metric ID. See [Metric Estimation](Metric-Estimation).
+* `pf_alpha`: rate exponent of Proportional Fair (`metric_type: 6`); rejected for any other metric.
+* `throughput_time_window_ms`: averaging window of the service history used by PF and BET, in ms. It must be positive.
+* `throughput_intra_tti_update`: `none` or `allocation_unit`. `allocation_unit` re-ranks UEs after each RB or RBG grant and is accepted only by PF and BET. The older keys `pf_time_window_ms` and `pf_intra_tti_update` were removed.
 * `log_freq` / `log_mac`: MAC text logging controls.
 * `mimo_layers`: maximum MIMO layers available at the eNB/gNB.
 * `n_ofdm_syms`: OFDM symbols per slot.
@@ -264,6 +280,7 @@ Which define:
 * `numerology`: NR numerology.
 * `max_rtx_ul` / `max_rtx_dl`: maximum HARQ retransmissions.
 * `mcs_tables`: use MCS-BLER-SINR tables instead of the SNR gap equation.
+* `harq_model`: `legacy_bler` (default) draws packet errors from the table-driven BLER and retries up to `max_rtx_*`; `disabled` makes every transmission succeed and exists for ablation. `legacy_bler` requires `mcs_tables: true`. See [`docs/harq-legacy-bler.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/harq-legacy-bler.md).
 * `scheduling_mode`: `0` distributed, `1` localized.
 * `scheduling_type`: `0` frequency RBs grouped into RBGs, `1` no frequency grouping.
 * `scheduling_config`: RBG grouping configuration.
@@ -322,10 +339,10 @@ emit_mac_scheduler: true
 emit_emulator_runtime: true
 emit_runtime_debug_logs: false
 emit_text_logs_compat: false
-outputs: dashboard_udp
-output_dashboard_udp_type: udp
-output_dashboard_udp_address: 127.0.0.1
-output_dashboard_udp_port: 8096
+outputs: api_udp
+output_api_udp_type: udp
+output_api_udp_address: 127.0.0.1
+output_api_udp_port: 8098
 ```
 
 Which define:

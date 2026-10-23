@@ -14,7 +14,8 @@ The lab and the emulator configuration are separate concerns:
 * `run_scripts/run_docker.sh`: builds or launches the helper container for Docker backends.
 * `run_scripts/run_offline.sh`: runs an offline simulation from a positional config file and then generates plots from the latest logs.
 * `run_scripts/run_emulated.sh`: runs the NFQUEUE lab workflow with a positional emulation config file.
-* `run_scripts/run_dashboard.sh`: activates the repository Python environment and starts the live dashboard.
+* `run_scripts/run_api.sh`: starts the control API, which serves the web dashboard on `http://localhost:8100/` and collects telemetry over UDP. See [Runtime Control](Runtime-Control) and [Web Dashboard](Web-Dashboard).
+* `run_scripts/run_iperf.sh`: runs an offline iperf-shaped session through `fikore-iperf3` on a scenario and forwards every argument. It creates `transport/.venv` on first use.
 * `run_scripts/fikorens`, `run_scripts/fikorens-open`, `run_scripts/fikorens-exec`: wrappers to open shells or execute commands inside lab namespaces.
 
 ## Mental Model
@@ -82,7 +83,7 @@ run_scripts/fikorens-exec ue1 iperf3 -c 10.255.0.2 -p 5202 -t 30
 Start the dashboard:
 
 ```
-bash run_scripts/run_dashboard.sh --host 0.0.0.0 --port 8096
+FIKORE_API_HOST=0.0.0.0 bash run_scripts/run_api.sh
 ```
 
 Launch FikoRE:
@@ -100,8 +101,8 @@ sudo CONFIG_FILE="$PWD/config/emulated_rural_n78_single_with_background.ini" \
 
 ## Important Notes
 
-The recommended emulated example is `config/emulated_rural_n78_single_with_background.ini` because it matches the default lab queue plan, enables L4S/DualQ on the captured UE and sends dashboard UDP data to `127.0.0.1:8096`.
+The recommended emulated example is `config/emulated_rural_n78_single_with_background.ini` because it matches the default lab queue plan, keeps `l4s_dual_queue: false` so unattended baseline runs do not silently enable DualQ, adds simulated background users, and sends UDP telemetry to `127.0.0.1:8098`, where the API collector listens. Use `config/emulated_uma_n78_compare_with_background.ini` or `config/emulated_umi_n40_npn_compare_with_background.ini` for an experiment that compares an L4S captured UE with a legacy one.
 
-For Docker backends, keep `CONFIG_FILE` inside the repository so the container can read the same file through the bind mount. For `docker-none`, the `.ini` should explicitly target the host-side management IP for dashboard output, typically `172.30.0.1:8096`.
+`run_fikore_nfqueue_lab.sh` does not rewrite monitoring keys. For `host` and `docker-host`, a collector on `127.0.0.1:8098` is usually fine if the `.ini` already says so. For Docker backends, keep `CONFIG_FILE` inside the repository so the container can read the same file through the bind mount. For `docker-none`, the `.ini` should explicitly target the host-side management IP, typically `172.30.0.1:8098`.
 
 Adding namespaces with `ue-add` does not modify the `.ini`; FikoRE only uses the UEs actually defined in the configuration file.

@@ -41,7 +41,7 @@ n_ues: 1
 n_antennas: 1
 alpha_ul: 0.8
 nominal_pusch_p0: -60
-set_ul_pow: true
+ul_power_mode: fractional
 tx_power_ul: 23
 cqi_period: 5
 ri_period: 5
@@ -82,7 +82,9 @@ l4s_range_us: 9000
 l4s_k: 2.0
 l4s_classic_guard_ms: 1.0
 ue_height: 1.5
-o2i: 12
+ue_location_type: vehicle
+building_penetration: none
+vehicle_penetration: standard
 ```
 
 Which define:
@@ -91,7 +93,7 @@ Which define:
 * `ul_queue_n` / `dl_queue_n`: unique Netfilter Queue IDs configured for the UL and DL streams. They are only used by real UEs.
 * `n_ues`: number of UEs of this type.
 * `n_antennas`: number of physical antennas in the UE.
-* `alpha_ul`, `nominal_pusch_p0`, `set_ul_pow`, `tx_power_ul`: uplink power configuration.
+* `alpha_ul`, `nominal_pusch_p0`, `ul_power_mode`, `tx_power_ul`: uplink power configuration. `ul_power_mode` is `fixed` or `fractional`; see [Configuration File](Configuration-File).
 * `cqi_period`: period in ms for the PHY layer to re-estimate the CSI.
 * `ri_period`: period in ms for the PHY layer to estimate the Rank Indicator.
 * `scaling_factor`: used for carrier aggregation throughput calculation.
@@ -114,7 +116,7 @@ Which define:
 * `pkt_delay_budget`: delay budget in seconds. Packets older than this budget are dropped.
 * `l4s_*`: DualQ/L4S parameters.
 * `ue_height`: UE height above ground.
-* `o2i`: outdoor-to-indoor state.
+* `ue_location_type`, `building_penetration`, `vehicle_penetration`: explicit environment of the UE. They replace the deprecated integer `o2i`; see [Configuration File](Configuration-File).
 
 For the complete configuration reference, see [Configuration File](Configuration-File).
 

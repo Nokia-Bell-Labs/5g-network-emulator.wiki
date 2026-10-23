@@ -36,6 +36,27 @@ run_scripts/run_emulated.sh config/emulated_rural_n78_single_with_background.ini
 
 For real-traffic experiments, the recommended workflow uses the FikoRE NFQUEUE lab scripts. The lab creates Linux namespaces, veth links, routes and NFQUEUE rules, while the `.ini` file remains the source of truth for the emulated UEs.
 
+## What is new in version 3.0
+
+* **Runtime control.** A running emulation, offline or real time, can be steered through a
+  control socket, a REST and WebSocket API, a web dashboard or a scripted timeline, and every
+  session can be journaled and replayed. See [Runtime Control](Runtime-Control) and
+  [Web Dashboard](Web-Dashboard).
+* **Scheduler family.** Max Throughput, Proportional Fair, Blind Equal Throughput and Round
+  Robin, with a shared score and a throughput history. See [Metric Estimation](Metric-Estimation).
+* **PHY Model V2 and HARQ.** Fractional uplink power, explicit indoor and vehicle environments,
+  versioned macroscopic maps and a table-driven packet-error model. See [PHY Layer](PHY-Layer)
+  and [MAC Layer](MAC-Layer).
+* **Transport models.** The `transport/` directory holds Python TCP (Reno, CUBIC, Prague), UDP
+  and `fikore-iperf3` models that run on FikoRE in lockstep. See the
+  [transport README](https://github.com/nokia/5g-network-emulator/blob/main/transport/README.md).
+* **Exit status.** `fikore` returns zero only after a completed run and stable non-zero codes
+  otherwise. See [Real-Time Emulation](Real-Time-Emulation).
+* **Configuration changes.** `set_ul_pow` became `ul_power_mode`, `o2i` became
+  `ue_location_type`, `building_penetration` and `vehicle_penetration`, and the PF keys became
+  `pf_alpha`, `throughput_time_window_ms` and `throughput_intra_tti_update`. See
+  [Configuration File](Configuration-File).
+
 ## Main Sections
 
 * [Compilation and Usage](Compilation-and-Usage)

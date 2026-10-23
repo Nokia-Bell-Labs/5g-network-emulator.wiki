@@ -87,7 +87,7 @@ A typical workflow is:
 ```
 make
 sudo BACKEND=host UE_COUNT=2 run_scripts/run_fikore_nfqueue_lab.sh up
-bash run_scripts/run_dashboard.sh --host 0.0.0.0 --port 8096
+FIKORE_API_HOST=0.0.0.0 bash run_scripts/run_api.sh
 run_scripts/run_emulated.sh config/emulated_rural_n78_single_with_background.ini
 ```
 

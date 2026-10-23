@@ -38,3 +38,21 @@ thread until an external controller grants credit means missing the 1 ms deadlin
 is the whole point of this mode. The emulator refuses it at startup: with `period > 0`
 the mode degrades to `async` and a warning is written to the log. Use the barrier in
 fast mode, where simulated time is what is being gated.
+
+## Exit status
+
+`fikore` returns zero only after a normal completed run. Aborted and invalid runs use stable
+Unix-style statuses, so a supervisor such as Docker can tell a crash from a requested stop:
+
+| Status | Meaning |
+|---:|---|
+| 0 | completed run |
+| 64 | usage error |
+| 66 | missing input |
+| 70 | fatal runtime or software error |
+| 74 | control peer lost in barrier mode |
+| 75 | credit timeout in barrier mode |
+| 76 | control-protocol integrity failure, including an event backlog |
+| 78 | invalid configuration |
+
+SIGINT and SIGTERM keep their native signal status.

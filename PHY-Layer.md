@@ -125,3 +125,23 @@ The steps shown in the figure implement the models described in 3GPP 38.901 spec
 ![ModelsPHY.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/ModelsPHY.svg)
 
 All the functionality is implemented within the `phy_layer` class. Each UE owns a PHY layer instance per transmission direction, UL and DL, and the UE uses those instances to provide metrics to the MAC scheduler.
+
+## PHY Model V2: uplink power, environment and maps
+
+Three parts of the PHY model changed with version 3.0:
+
+* **Uplink power.** `ul_power_mode: fixed` transmits `tx_power_ul` split over the granted
+  PRBs. `fractional` requests P0 + alpha * PL + 10 log10(M) dBm, with M the granted PRBs,
+  and caps the request at `tx_power_ul`. The shipped scenarios use `fractional`. The paired
+  comparison over the offline profiles is in
+  [`docs/ul-fractional-power-campaign.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/ul-fractional-power-campaign.md).
+* **UE environment.** `ue_location_type`, `building_penetration` and `vehicle_penetration`
+  replace the integer `o2i`. Penetration is drawn once per UE from a deterministic stream,
+  is the same in DL and UL, and stays fixed for the session. See
+  [`docs/o2i-v2.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/o2i-v2.md).
+* **Macroscopic maps.** Map files carry a v2 schema with the scenario, carrier frequency,
+  seed and generator version, and the v1 format is still readable. A map can be chosen
+  with `map_file`; see [`docs/map-schema-v2.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/map-schema-v2.md).
+
+The equations and the validation evidence are in the
+[external technical review](https://github.com/nokia/5g-network-emulator/blob/main/docs/phy-model-evolution-external-review.md).

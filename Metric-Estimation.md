@@ -46,3 +46,27 @@ Two consequences worth knowing:
   multiplying it. Without a control plane the behaviour is the configured one.
 * Under **Round Robin** the priority is ignored, as it always was: `get_metric` derives
   to the round robin rotation before the multiplication happens.
+
+## Scheduler family: MT, BET, PF and RR
+
+`metric_type` values 1 (BET), 4 (MT), 5 (RR) and 6 (PF) are the throughput schedulers.
+MT, PF and BET share one score,
+
+```
+M(i,b) = priority_i * r(i,b)^alpha / max(R_i, eps)^beta
+```
+
+where `r(i,b)` is the achievable rate of UE `i` on allocation unit `b` and `R_i` is the
+service history. MT uses `alpha = 1, beta = 0`, so it keeps no history; PF uses
+`alpha = pf_alpha, beta = 1`; BET uses `alpha = 0, beta = 1`. Round Robin keeps its own
+rotation and ignores both history and priority.
+
+The history is an exponentially weighted average of the payload actually delivered in
+each active 1 ms TTI, with time constant `throughput_time_window_ms`. It does not depend
+on the CQI period. With `throughput_intra_tti_update: allocation_unit`, PF and BET also
+account each grant provisionally before ranking the next RB or RBG, which avoids one UE
+collecting a whole group of units before the history moves. MT and RR reject that mode.
+
+The legacy per-UE `beta_metric` is not accepted by PF or BET. Configuration keys, tie
+handling and eligibility rules are in
+[`docs/throughput-schedulers.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/throughput-schedulers.md).

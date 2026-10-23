@@ -53,10 +53,10 @@ Enable them in the monitoring section:
 enabled: true
 emit_l4s: true
 emit_ue_queue: true
-outputs: dashboard_udp
-output_dashboard_udp_type: udp
-output_dashboard_udp_address: 127.0.0.1
-output_dashboard_udp_port: 8096
+outputs: api_udp
+output_api_udp_type: udp
+output_api_udp_address: 127.0.0.1
+output_api_udp_port: 8098
 ```
 
 ## Recommended Example

@@ -90,7 +90,9 @@ ratio_DL_UL: 0.7
 
 Which define:
 
-* `metric_type`: selected metric type.
+* `metric_type`: selected metric type. `1` BET, `4` MT, `5` RR and `6` PF are described in [Metric Estimation](Metric-Estimation).
+* `pf_alpha`, `throughput_time_window_ms`, `throughput_intra_tti_update`: PF and BET parameters; see [Configuration File](Configuration-File).
+* `harq_model`: `legacy_bler` or `disabled`.
 * `log_freq`: period between logs in ms.
 * `log_mac`: enable/disable MAC layer logging.
 * `mimo_layers`: number of available MIMO layers.
@@ -124,3 +126,14 @@ The round robin rotation runs over the **attached** UEs, using a dense rank rath
 the UE id and the total count, so that a detached UE does not take a turn. Without this,
 its slot would not go unused: `max_metric_handler::evaluate` accepts a metric of `0.0`,
 so the last candidate with data would take it.
+
+## HARQ and packet errors
+
+`harq_model: legacy_bler` is the default. A transport block fails with a probability taken
+from the embedded MCS-BLER-SINR table and is retried up to `max_rtx_ul` / `max_rtx_dl`
+times, after which the packets are dropped and counted in the drop counters. The retry timers
+are the `rtx_*` and `air_delay_*` keys of the `[PHYLayer]` section. `harq_model: disabled`
+turns every transmission into a success, for ablation only. The table is not a calibrated
+NR receiver model: it supports repeatable comparative experiments, not predictions of
+absolute BLER. Provenance, the failure law and the accounting contract are in
+[`docs/harq-legacy-bler.md`](https://github.com/nokia/5g-network-emulator/blob/main/docs/harq-legacy-bler.md).

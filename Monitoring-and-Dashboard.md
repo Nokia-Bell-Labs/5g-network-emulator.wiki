@@ -18,10 +18,10 @@ emit_mac_scheduler: true
 emit_emulator_runtime: true
 emit_runtime_debug_logs: false
 emit_text_logs_compat: false
-outputs: dashboard_udp
-output_dashboard_udp_type: udp
-output_dashboard_udp_address: 127.0.0.1
-output_dashboard_udp_port: 8096
+outputs: api_udp
+output_api_udp_type: udp
+output_api_udp_address: 127.0.0.1
+output_api_udp_port: 8098
 ```
 
 Which define:
@@ -47,10 +47,10 @@ The `<name>` part is arbitrary, but it must match one of the names declared in `
 [Monitoring]
 enabled: true
 aggregation_window_ms: 500
-outputs: dashboard_udp,telegraf_udp
-output_dashboard_udp_type: udp
-output_dashboard_udp_address: 127.0.0.1
-output_dashboard_udp_port: 8096
+outputs: api_udp,telegraf_udp
+output_api_udp_type: udp
+output_api_udp_address: 127.0.0.1
+output_api_udp_port: 8098
 output_telegraf_udp_type: udp
 output_telegraf_udp_address: 127.0.0.1
 output_telegraf_udp_port: 8097
@@ -82,22 +82,22 @@ Timestamps are nanoseconds. In real-time mode, FikoRE uses slot timestamps for t
 
 ## Dashboard
 
-The repository includes a local live dashboard:
+The repository includes a web dashboard, served by the control API together with the REST and WebSocket endpoints ([Web Dashboard](Web-Dashboard), [Runtime Control](Runtime-Control)). The API collects the telemetry over UDP on port 8098 and serves the page on port 8100:
 
 ```
-bash run_scripts/run_dashboard.sh --host 0.0.0.0 --port 8096
+FIKORE_API_HOST=0.0.0.0 bash run_scripts/run_api.sh
 ```
 
-The `.ini` file must send monitoring data to the same address and port:
+The `.ini` file must send monitoring data to the collector:
 
 ```
-outputs: dashboard_udp
-output_dashboard_udp_type: udp
-output_dashboard_udp_address: 127.0.0.1
-output_dashboard_udp_port: 8096
+outputs: api_udp
+output_api_udp_type: udp
+output_api_udp_address: 127.0.0.1
+output_api_udp_port: 8098
 ```
 
-For `host` and `docker-host` backends, `127.0.0.1:8096` is usually fine when the dashboard runs on the host. For `docker-none`, the `.ini` should target the host-side management IP, typically `172.30.0.1:8096`.
+For `host` and `docker-host` backends, `127.0.0.1:8098` is usually fine when the API runs on the host. For `docker-none`, the `.ini` should target the host-side management IP, typically `172.30.0.1:8098`.
 
 ## External InfluxDB Through Telegraf
 
