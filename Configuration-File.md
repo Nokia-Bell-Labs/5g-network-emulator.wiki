@@ -14,6 +14,9 @@ The comments are preceeded by a #. In "[ ]" we define the superclass to which th
   configured variances are honoured either way -reproducibility is not the absence of
   stochasticity- and each generator draws from its own stream, so fading, mobility,
   background traffic and each UE are independent and repeatable.
+* **run_id**: name of the run's log directory, written under `logs/`. Absent, the run
+  is named after the local time it started, as `%Y_%m_%d_%H_%M_%S`. Naming it is what
+  lets a regression suite compare two runs without renaming anything afterwards.
 
 ## [Control]
 
