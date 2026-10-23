@@ -1,20 +1,31 @@
-The current simulator has been designed to run in emulation mode principally. This requires real-time processing which satisfies the chosen time granularity of 1 ms: all the processes happening in a single timestep should meet this 1 ms deadline. Consequently, the emulator has been implemented in C++ specifically designed to effienctly allow concurrent processing. Specifically, each UE() instance runs in a separate thread. Besides, the downlink and uplink Grid() instances also run concurrently. The MACLayer processes run first, with UEs processed inmediatly after. This is done as some results from the MACLayer() step are required by the UEs processes. For debugging purposes, the user can choose to run the emulator in a single thread, however, this is evidently discouraged when the emulator must run in real-time (or faster).
+The current simulator has been designed to run in emulation mode principally. This requires real-time processing which satisfies the chosen time granularity, typically 1 ms: all the processes happening in a single timestep should meet this deadline. Consequently, the emulator has been implemented in C++ specifically designed to efficiently allow concurrent processing.
 
-As the emulator is designed to handle real traffic, the emulator should be able to precisely run a timestep every millisecond to ensure consistency between the IP packets and emulator's timing. We implemented a simple ticker module in charge of syncrhonizing the emulator, triggering a signal every millisecond. The process is running in a separate thread: 
+The MAC Layer processes run first, with UEs processed immediately after. This is done as some results from the MAC Layer step are required by the UE processes. For debugging purposes, the user can choose to run the emulator with reduced threading, however, this is discouraged when the emulator must run in real-time.
+
+As the emulator is designed to handle real traffic, the emulator should be able to precisely run a timestep every millisecond to ensure consistency between the IP packets and emulator's timing. We implemented a simple ticker module in charge of synchronizing the emulator, triggering a signal every configured period:
 
 ![Ticker.svg](https://github.com/nokia/5g-network-emulator/blob/main/docs/figures/Ticker.svg)
 
-Two configuration parameters can be defined by the user:
+The main configuration parameters are:
+
 ```
 [Global]
 duration: -1
 period: 1
+progress_log_period_s: 10
+multithreading: true
+threads: 16
 ```
 
 Which define:
 
-* period: of the signal triggering, in ms. If set to <0, simulation mode, the emulator runs as fast as possible.
-* duration: duration of the simulation in s.
+* `period`: signal triggering period in ms. If set to `<0`, simulation mode is used and the emulator runs as fast as possible.
+* `duration`: duration of the simulation in seconds. Use `-1` for an indefinite real-time run.
+* `progress_log_period_s`: period for progress logs in simulated seconds.
+* `multithreading`: enable/disable threaded execution.
+* `threads`: number of UE worker threads.
+
+For actual IP traffic, use the workflow described in [Run Scripts and NFQUEUE Lab](Run-Scripts-and-NFQUEUE-Lab). It prepares the Linux namespace topology and the NFQUEUE rules required for deterministic real-traffic experiments.
 
 ## Runtime control in real time
 

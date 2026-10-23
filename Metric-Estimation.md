@@ -1,13 +1,32 @@
-As we have already mentioned, one of the key processes in our emulator is the resource allocation step. This step relies on the estimated metric for each RB/RBG and UE. There are countless of metric proposed in the state of the art. However, we have only implemented a subset of them, allowing future users to incorporate their own metrics:
+As we have already mentioned, one of the key processes in our emulator is the resource allocation step. This step relies on the estimated metric for each RB/RBG and UE. There are countless metrics proposed in the state of the art. However, we have only implemented a subset of them, allowing future users to incorporate their own metrics:
 
-- First In First Out (FIFO): this metric does not rely on the Channel State Indicators, it just prioritize the packets in their arrival order.
-- Round Robin: Similarly, this metric gives the same priority to all UEs without taking into account their CSIs.
-- Blind Equal Throughput: this is another metric which ignores the UEs' channel state. The goal of this metric is to evenly provide the same throughput levels to all the UEs (if possible). It relies only on the previously provided throughput of all the UEs.
-- Proportional Fair: similarly to the previous metric, it tries to evenly distribute the throughput among the connected UEs. However, in this case it also tries to maximize the throughput of the UEs with good channel quality.
-- Max. Throughput: prioritizes the overall throughput provided by the eNB/gNB by granting transmission resources to UEs with higher channel quality.
-- Distributed Delay: the gaol is to fulfill the delay requirements of the individual users.
+* `0` - First In First Out (FIFO): this metric does not rely on the Channel State Indicators, it just prioritizes the packets in their arrival order.
+* `1` - Blind Equal Throughput (BET): this metric ignores the UEs' channel state. The goal is to evenly provide the same throughput levels to all the UEs if possible.
+* `2` - Distributed Delay: the goal is to fulfill the delay requirements of the individual users.
+* `3` - Weighted Delay: delay-aware metric using UE-specific metric parameters.
+* `4` - Max. Throughput: prioritizes the overall throughput provided by the eNB/gNB by granting transmission resources to UEs with higher channel quality.
+* `5` - Round Robin: gives the same priority to all UEs without taking into account their CSIs.
+* `6` - Proportional Fair: tries to evenly distribute the throughput among the connected UEs while also maximizing the throughput of UEs with good channel quality.
 
-Besides, we have also provided the emulator with user prioritization capabilities. We achieve this in a very simple manner: regardless the chosen metric, each UE has a prioritization level assigned (if user prioritization is enabled). Later, in each timestep, the estimated metric is multiplied by the prioritization level. This approach is extremely simple but it does the job. The user should, however, carefully choose this prioritization levels to fulfill its own requirements.
+Besides, we have also provided the emulator with user prioritization capabilities. We achieve this in a very simple manner: regardless the chosen metric, each UE has a prioritization level assigned. Later, in each timestep, the estimated metric is multiplied by the prioritization level. This approach is extremely simple but it does the job. The user should, however, carefully choose these prioritization levels to fulfill its own requirements.
+
+The metric is selected in the MAC configuration:
+
+```
+[MACLayer]
+metric_type: 5
+```
+
+Some metrics also use UE-specific parameters:
+
+```
+[UE]
+priority: 4
+delta_metric: 1.0
+delay_t_metric: 0.1
+beta_metric: 0.5
+pkt_delay_budget: 0.300
+```
 
 ## Where the UE priority is applied
 
